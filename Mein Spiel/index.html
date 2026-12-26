@@ -366,9 +366,9 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/* Modell: eine Zeile zum Tauschen. Lokale Datei liegt im selben Ordner. */
-const MODEL = 'https://threejs.org/examples/models/gltf/Xbot.glb';
-const TORSO = 0.62;          // Becken bis Kopf, bestimmt die Gesamtgröße
+/* Modell und Grundmaß. TORSO = Becken bis Kopf, alles andere leitet sich davon ab. */
+const MODEL = 'https://threejs.org/examples/model/gltf/Xbot.glb'.replace('/model/', '/models/');
+const TORSO = 0.55;
 
 const TXT = {
   de: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly', pants: 'Hose',
@@ -406,7 +406,7 @@ function moan(power, pitch = 1) {
     o.type = i ? 'triangle' : 'sawtooth';
     o.frequency.setValueAtTime(base * m, t);
     o.frequency.linearRampToValueAtTime(base * m * (1.05 + power * .1), t + dur);
-    const g = audioCtx.createGain(); g.value = 0; g.gain.value = i ? .3 : 1;
+    const g = audioCtx.createGain(); g.gain.value = i ? .3 : 1;
     const lfo = audioCtx.createOscillator(); lfo.frequency.value = 5.2 + i;
     const lg = audioCtx.createGain(); lg.gain.value = 4 + power * 5;
     lfo.connect(lg); lg.connect(o.frequency);
@@ -419,7 +419,7 @@ function moan(power, pitch = 1) {
 const stage = $('stage');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .01, 200);
-camera.position.set(0, -.3, 3.6);
+camera.position.set(0, .15, 3.4);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -435,10 +435,10 @@ const rim = new THREE.DirectionalLight(0x88aaff, 1.2); rim.position.set(-3, 2, -
 
 const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64),
   new THREE.MeshStandardMaterial({ color: 0x1a2129, roughness: .95 }));
-floor.rotation.x = -Math.PI / 2; floor.position.y = -1.08; scene.add(floor);
-const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.18, 80),
+floor.rotation.x = -Math.PI / 2; floor.position.y = -1.05; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.08, 80),
   new THREE.MeshBasicMaterial({ color: 0x5d6a76, side: THREE.DoubleSide }));
-ring.rotation.x = -Math.PI / 2; ring.position.y = -1.078; scene.add(ring);
+ring.rotation.x = -Math.PI / 2; ring.position.y = -1.048; scene.add(ring);
 
 const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
 {
@@ -497,7 +497,7 @@ function screenTex() {
 
 /* ---------- Figur ---------- */
 const group = new THREE.Group(); scene.add(group);
-let model = null, figK = 1, pelvisY = -.62, feetY = -1.0, shoulderW = .34;
+let model = null, figK = 1, pelvisY = -.55, feetY = -.95, shoulderW = .3;
 const bones = { head: null, spine: null, ears: [], jaw: null };
 const baseRot = new Map();
 const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [] };
@@ -543,10 +543,9 @@ function aim(bone, dir) {
 }
 
 function poseSeated() {
-  const armDir = (s) => new THREE.Vector3(s * .3, -1, .12);
-  rBones.thigh.forEach(b => aim(b, new THREE.Vector3(0, -.2, 1)));
-  rBones.calf.forEach(b => aim(b, new THREE.Vector3(0, -1, .06)));
-  rBones.upperArm.forEach((b, i) => aim(b, armDir(i % 2 ? 1 : -1)));
+  rBones.thigh.forEach(b => aim(b, new THREE.Vector3(0, -.22, 1)));
+  rBones.calf.forEach(b => aim(b, new THREE.Vector3(0, -1, .1)));
+  rBones.upperArm.forEach((b, i) => aim(b, new THREE.Vector3((i % 2 ? 1 : -1) * .26, -1, .1)));
   model.updateMatrixWorld(true);
 }
 
@@ -567,7 +566,7 @@ function fit() {
     const nb = new THREE.Box3().setFromObject(model);
     model.position.y -= nb.min.y + 1.0;
     model.updateMatrixWorld(true);
-    pelvisY = -0.62; feetY = -1.0;
+    pelvisY = -TORSO; feetY = -1.0;
     return;
   }
   let m = measure();
@@ -583,7 +582,7 @@ function fit() {
   model.updateMatrixWorld(true);
 
   pelvisY = -TORSO;
-  shoulderW = Math.max(.3, m.shoulderX * 2 * figK);
+  shoulderW = Math.max(.26, m.shoulderX * 2 * figK);
   const low = Math.min(...rBones.ankle.slice(0, 2).map(b => {
     const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
   }));
@@ -612,51 +611,71 @@ function placeZones() {
 
 function buildStation() {
   while (station.children.length) station.remove(station.children[0]);
-  const W = shoulderW * 2.1;            // Grundbreite
+  const S = TORSO;                      // Einheit
   const y0 = feetY;                     // Boden
-  const seatY = pelvisY - .1;
+  const seatY = pelvisY - .09 * S;      // Sitzfläche knapp unter dem Becken
   const headY = pelvisY + TORSO;
+  const seatW = Math.max(shoulderW * 1.35, .34 * S * 2);
 
-  box(W, .12, 1.05, darkMat, 0, y0 + .06, .22);
-  box(W, .025, 1.05, goldMat, 0, y0 + .13, .22);
-  box(W * .82, .07, .8, redMat, 0, y0 + .18, .22);
+  // Grundplatte
+  box(1.5 * S, .1 * S, 1.15 * S, darkMat, 0, y0 + .05 * S, .18 * S);
+  box(1.5 * S, .02 * S, 1.15 * S, goldMat, 0, y0 + .105 * S, .18 * S);
 
-  box(shoulderW * 1.25, .1, .55, blackMat, 0, seatY, -.04);
-  box(shoulderW * 1.32, .04, .6, redMat, 0, seatY + .07, -.04);
+  // Sockel unter dem Sitz
+  box(.8 * S, (seatY - y0 - .1 * S), .62 * S, redMat, 0, (y0 + .1 * S + seatY) / 2, -.02 * S);
+  box(.62 * S, (seatY - y0 - .1 * S) * .8, .06 * S, darkMat, 0, (y0 + .1 * S + seatY) / 2, .3 * S);
 
-  const backH = (headY + .28) - seatY;
-  box(W * .92, backH, .12, redMat, 0, seatY + backH / 2, -.42, -.07);
-  box(W * .66, backH * .8, .04, darkMat, 0, seatY + backH / 2, -.36, -.07);
-  box(W, .07, .5, darkMat, 0, headY + .32, -.3);
+  // Sitz
+  box(seatW, .09 * S, .5 * S, blackMat, 0, seatY + .045 * S, -.02 * S);
+  box(seatW * 1.04, .035 * S, .52 * S, redMat, 0, seatY + .1 * S, -.02 * S);
 
+  // Rückenlehne
+  const backH = (headY + .3 * S) - seatY;
+  box(seatW * .92, backH, .1 * S, redMat, 0, seatY + backH / 2, -.34 * S, -.06);
+  box(seatW * .6, backH * .75, .04 * S, darkMat, 0, seatY + backH / 2, -.29 * S, -.06);
+  box(seatW, .06 * S, .42 * S, darkMat, 0, headY + .34 * S, -.24 * S);
+
+  // Lehnen
   [-1, 1].forEach(s => {
-    const tx = s * (W / 2 + .08);
-    box(.22, backH * .9, .42, redMat, tx, seatY + backH * .45, -.1);
-    box(.04, backH * .6, .22, darkMat, tx - s * .12, seatY + backH * .45, -.1);
-    box(.26, .07, .45, goldMat, tx, seatY + backH * .9, -.1);
+    const ax = s * (seatW / 2 + .05 * S);
+    box(.06 * S, .05 * S, .46 * S, goldMat, ax, seatY + .22 * S, -.02 * S);
+    box(.05 * S, .18 * S, .05 * S, darkMat, ax, seatY + .13 * S, .18 * S);
   });
 
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.8, .4), new THREE.MeshBasicMaterial({ map: screenTex() }));
-  scr.position.set(0, seatY + backH * .78, -.505); scr.rotation.set(.07, Math.PI, 0); station.add(scr);
-
-  rBones.ankle.slice(0, 2).forEach(b => {
-    const p = new THREE.Vector3(); b.getWorldPosition(p);
-    box(.3, .34, .42, redMat, p.x, y0 + .17, p.z + .03);
-    box(.22, .24, .36, blackMat, p.x, y0 + .18, p.z + .03);
-    const st = new THREE.Mesh(new THREE.TorusGeometry(.055, .011, 8, 18), blackMat);
-    st.position.set(p.x, p.y + .02, p.z); st.rotation.y = Math.PI / 2; station.add(st);
+  // Seitentürme
+  [-1, 1].forEach(s => {
+    const tx = s * (seatW / 2 + .17 * S);
+    box(.24 * S, backH * .95, .38 * S, redMat, tx, seatY + backH * .47, -.12 * S);
+    box(.04 * S, backH * .7, .2 * S, darkMat, tx - s * .13 * S, seatY + backH * .47, -.12 * S);
+    box(.28 * S, .07 * S, .4 * S, goldMat, tx, seatY + backH * .95, -.12 * S);
   });
+
+  // Monitor hinten
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.78 * S, .39 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
+  scr.position.set(0, seatY + backH * .74, -.4 * S); scr.rotation.set(.06, Math.PI, 0); station.add(scr);
+
+  // Fußstöcke
+  [-1, 1].forEach(s => {
+    const px = s * .13 * S, pz = .34 * S;
+    box(.3 * S, .3 * S, .38 * S, redMat, px, y0 + .15 * S, pz);
+    box(.22 * S, .2 * S, .32 * S, blackMat, px, y0 + .16 * S, pz);
+    box(.3 * S, .05 * S, .06 * S, goldMat, px, y0 + .3 * S, pz + .16 * S);
+  });
+
+  // Haltearme
   rBones.wrist.slice(0, 2).forEach((w, i) => {
     const wp = new THREE.Vector3(); w.getWorldPosition(wp);
-    rod(new THREE.Vector3((i ? -1 : 1) * (W / 2 + .1), seatY + .5, -.1), wp, .011, darkMat);
+    rod(new THREE.Vector3((i ? -1 : 1) * (seatW / 2 + .17 * S), seatY + .5 * S, -.12 * S), wp, .01 * S, darkMat);
   });
+
+  // Gerät
   if (fluidAnchor) {
     const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.055 * figK, .04 * figK, .22 * figK, 16), darkMat);
-    dev.position.set(hp.x, hp.y - .07 * figK, hp.z + .2 * figK); dev.rotation.x = Math.PI / 2; station.add(dev);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.036 * figK, 14, 10),
+    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.055 * S, .04 * S, .24 * S, 16), darkMat);
+    dev.position.set(hp.x, hp.y - .07 * S, hp.z + .22 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.035 * S, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .5 }));
-    tip.position.set(hp.x, hp.y - .07 * figK, hp.z + .31 * figK); station.add(tip);
+    tip.position.set(hp.x, hp.y - .07 * S, hp.z + .34 * S); station.add(tip);
   }
 }
 
@@ -697,8 +716,8 @@ function finish(m) {
   group.add(model);
   placeZones();
   buildStation();
-  floor.position.y = feetY - .03;
-  ring.position.y = feetY - .028;
+  floor.position.y = feetY - .04;
+  ring.position.y = feetY - .038;
   setFoot('off');
   boot();
 }
@@ -858,14 +877,14 @@ function loop() {
 }
 loop();
 
-/* ---------- Boot ---------- */
+/* ---------- Kameras ---------- */
 const CAMS = {
-  wide: [[0, -.35, 3.2], [0, -.5, 0]], front: [[0, -.35, 2.3], [0, -.5, 0]],
-  side: [[2.6, -.35, 0], [0, -.5, 0]], rear: [[0, -.2, -2.8], [0, -.1, 0]],
-  face: [[0, .05, 1.0], [0, 0, 0]], belly: [[0, -.45, 1.2], [0, -.45, 0]],
-  pants: [[0, -.72, 1.2], [0, -.72, 0]], feet: [[0, -.95, 1.3], [0, -.95, .4]],
-  shoes: [[0, -1.0, 1.05], [0, -1.0, .45]], toes: [[0, -.98, .85], [0, -.98, .55]],
-  top: [[0, 2.2, .9], [0, -.5, .2]]
+  wide: [[0, .18, 3.3], [0, -.5, 0]], front: [[0, .1, 2.4], [0, -.5, 0]],
+  side: [[2.5, .05, .3], [0, -.5, 0]], rear: [[0, -.1, -2.7], [0, -.2, 0]],
+  face: [[0, .02, .95], [0, -.02, 0]], belly: [[0, -.45, 1.15], [0, -.45, 0]],
+  pants: [[0, -.7, 1.15], [0, -.7, 0]], feet: [[0, -.9, 1.25], [0, -.9, .35]],
+  shoes: [[0, -.95, 1.0], [0, -.95, .4]], toes: [[0, -.93, .82], [0, -.93, .5]],
+  top: [[0, 2.1, .9], [0, -.5, .15]]
 };
 function goto(name) {
   const [p, g] = CAMS[name];
@@ -879,7 +898,6 @@ function boot() {
 }
 
 /* ---------- Laden ---------- */
-const start = $('start');
 $('title06').textContent = 'Lade Figur …';
 $('size06').textContent = 'Humanoid · HD';
 $('download06').style.width = '30%';
