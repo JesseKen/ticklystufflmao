@@ -126,7 +126,7 @@ h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
   text-align: left; border-radius: 0; }
 .panel .switch > span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .switch small { order: 2; color: var(--dim); font-weight: 400; font-size: 11px; line-height: 1.2;
-  max-width: 9em; text-align: right; }
+  max-width: 8em; text-align: right; }
 .switch::after { content: ""; order: 3; flex: 0 0 auto; border: 1px solid #ffffff47; width: 33px; height: 16px;
   background: linear-gradient(#e3e8e9 0 0) 2px center/12px 12px no-repeat #10171969; border-radius: 2px; }
 .switch[aria-checked="true"]::after { background: linear-gradient(#24281d 0 0) right 2px center/12px 12px no-repeat var(--lime);
@@ -134,12 +134,14 @@ h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
 .switch[aria-checked="true"] span { color: var(--lime); }
 .switch:disabled { color: #b9c1c2; }
 .switch:disabled::after { opacity: .48; }
+#collect small { display: none; }
 
 #back, #shoe, #collect, #blind, #torn, #lower, #lower + .row, .lang { border-top: 1px solid var(--line); }
 #collectorBar, #wearStep { font-size: 12px; color: var(--dim); margin: 1px 0 9px; }
 #collectorBar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; }
 #collectorBar .track { width: 100%; margin: 0; height: 3px; }
 #catchMl { font: 12px Consolas, monospace; color: var(--amber); }
+#catchStep { color: var(--dim); }
 #wearStep:empty { display: none; }
 .row, .lang { gap: 9px; font-size: 13px; font-weight: 600; min-height: var(--row); margin: 5px 0; }
 .row > span { min-width: 3em; }
@@ -304,8 +306,8 @@ h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
         <button data-sole="electric" aria-pressed="false" title="Mit der Hand kombinierbar">E-Bürste</button>
       </div></div>
       <button class="switch" id="shoe" role="switch" aria-checked="false"><span>Fußgeruch-Strafe</span></button>
-      <button class="switch" id="collect" role="switch" aria-checked="false"><span>Sperma &amp; Urin sammeln</span><small id="collectHint">Nochmal klicken</small></button>
-      <div id="collectorBar"><span id="catchStep"></span><output id="catchMl"></output><div class="track"><i id="catchFill"></i></div></div>
+      <button class="switch" id="collect" role="switch" aria-checked="false"><span>Sperma &amp; Urin sammeln</span></button>
+      <div id="collectorBar"><span id="catchStep">Nochmal klicken zum Abfüllen</span><output id="catchMl"></output><div class="track"><i id="catchFill"></i></div></div>
     </section>
     <section id="gear" class="locked">
       <h2><svg viewBox="0 0 24 24"><path d="M4 3v18m16-18v18M8 6h8v12H8zM11 9h2m-2 6h2"></path></svg><label for="slide">Extractor · Tempo</label><output id="gearValue">Erst Schritt zeigen</output></h2>
@@ -364,6 +366,10 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/* Modell: eine Zeile zum Tauschen. Lokale Datei liegt im selben Ordner. */
+const MODEL = 'https://threejs.org/examples/models/gltf/Xbot.glb';
+const TORSO = 0.62;          // Becken bis Kopf, bestimmt die Gesamtgröße
+
 const TXT = {
   de: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly', pants: 'Hose',
         feet: 'Feet', shoes: 'Shoes', toes: 'Toes', top: 'Top' },
@@ -400,7 +406,7 @@ function moan(power, pitch = 1) {
     o.type = i ? 'triangle' : 'sawtooth';
     o.frequency.setValueAtTime(base * m, t);
     o.frequency.linearRampToValueAtTime(base * m * (1.05 + power * .1), t + dur);
-    const g = audioCtx.createGain(); g.gain.value = i ? .3 : 1;
+    const g = audioCtx.createGain(); g.value = 0; g.gain.value = i ? .3 : 1;
     const lfo = audioCtx.createOscillator(); lfo.frequency.value = 5.2 + i;
     const lg = audioCtx.createGain(); lg.gain.value = 4 + power * 5;
     lfo.connect(lg); lg.connect(o.frequency);
@@ -413,7 +419,7 @@ function moan(power, pitch = 1) {
 const stage = $('stage');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .01, 200);
-camera.position.set(0, .1, 4.6);
+camera.position.set(0, -.3, 3.6);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -421,7 +427,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 stage.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.minDistance = .3; controls.maxDistance = 20;
-controls.target.set(0, -.15, 0);
+controls.target.set(0, -.55, 0);
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.9));
 const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2.5, 4, 3); scene.add(key);
@@ -429,10 +435,10 @@ const rim = new THREE.DirectionalLight(0x88aaff, 1.2); rim.position.set(-3, 2, -
 
 const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64),
   new THREE.MeshStandardMaterial({ color: 0x1a2129, roughness: .95 }));
-floor.rotation.x = -Math.PI / 2; floor.position.y = -1.1; scene.add(floor);
-const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.53, 80),
+floor.rotation.x = -Math.PI / 2; floor.position.y = -1.08; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.18, 80),
   new THREE.MeshBasicMaterial({ color: 0x5d6a76, side: THREE.DoubleSide }));
-ring.rotation.x = -Math.PI / 2; ring.position.y = -1.098; scene.add(ring);
+ring.rotation.x = -Math.PI / 2; ring.position.y = -1.078; scene.add(ring);
 
 const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
 {
@@ -491,24 +497,24 @@ function screenTex() {
 
 /* ---------- Figur ---------- */
 const group = new THREE.Group(); scene.add(group);
-let model = null, pelvisY = -0.55, feetY = -1.1;
-const bones = { head: null, spine: null, ears: [], arms: [], jaw: null };
+let model = null, figK = 1, pelvisY = -.62, feetY = -1.0, shoulderW = .34;
+const bones = { head: null, spine: null, ears: [], jaw: null };
 const baseRot = new Map();
 const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [] };
 let fluidAnchor = null;
 const outfit = { top: [], bottom: [], shoes: [], socks: [], accessories: [] };
 const ZONES = [
-  { id: 'ears', r: .09, sens: 1.7, grp: 'body', bone: 'head', off: [0, .12, .02] },
-  { id: 'neck', r: .08, sens: 1.3, grp: 'body', bone: 'head', off: [0, -.09, .04] },
-  { id: 'armpit', r: .08, sens: 1.9, grp: 'body', bone: 'arm', off: [0, -.08, 0] },
-  { id: 'chest', r: .11, sens: 1.1, grp: 'belly', bone: 'chest', off: [0, 0, .1] },
-  { id: 'belly', r: .12, sens: 1.5, grp: 'belly', bone: 'spine', off: [0, -.04, .1] },
-  { id: 'navel', r: .07, sens: 2.1, grp: 'belly', bone: 'spine', off: [0, -.1, .11] },
-  { id: 'crotch', r: .09, sens: 2.4, grp: 'belly', bone: 'hips', off: [0, -.03, .11] },
-  { id: 'thighs', r: .1, sens: 1.5, grp: 'belly', bone: 'thigh', off: [0, -.08, .04] },
-  { id: 'knees', r: .09, sens: 1.6, grp: 'body', bone: 'calf', off: [0, .02, .04] },
-  { id: 'soles', r: .09, sens: 2.3, grp: 'soles', bone: 'ankle', off: [0, -.01, .04] },
-  { id: 'toes', r: .07, sens: 2.7, grp: 'soles', bone: 'ankle', off: [0, -.01, .11] }
+  { id: 'ears', r: .085, sens: 1.7, grp: 'body', bone: 'head', off: [0, .11, .02] },
+  { id: 'neck', r: .075, sens: 1.3, grp: 'body', bone: 'head', off: [0, -.08, .04] },
+  { id: 'armpit', r: .07, sens: 1.9, grp: 'body', bone: 'arm', off: [0, -.06, 0] },
+  { id: 'chest', r: .1, sens: 1.1, grp: 'belly', bone: 'chest', off: [0, 0, .09] },
+  { id: 'belly', r: .11, sens: 1.5, grp: 'belly', bone: 'spine', off: [0, -.04, .09] },
+  { id: 'navel', r: .065, sens: 2.1, grp: 'belly', bone: 'spine', off: [0, -.1, .1] },
+  { id: 'crotch', r: .08, sens: 2.4, grp: 'belly', bone: 'hips', off: [0, -.03, .1] },
+  { id: 'thighs', r: .09, sens: 1.5, grp: 'belly', bone: 'thigh', off: [0, -.08, .04] },
+  { id: 'knees', r: .08, sens: 1.6, grp: 'body', bone: 'calf', off: [0, .02, .04] },
+  { id: 'soles', r: .08, sens: 2.3, grp: 'soles', bone: 'ankle', off: [0, -.01, .04] },
+  { id: 'toes', r: .06, sens: 2.7, grp: 'soles', bone: 'ankle', off: [0, -.01, .1] }
 ];
 const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 let hitboxes = [];
@@ -524,7 +530,6 @@ function classify(n) {
 }
 function setSlot(s, on) { outfit[s].forEach(m => { m.visible = on; }); }
 
-/* Knochen auf eine Weltrichtung ausrichten */
 const _v = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 function aim(bone, dir) {
   bone.updateWorldMatrix(true, false);
@@ -538,30 +543,51 @@ function aim(bone, dir) {
 }
 
 function poseSeated() {
-  const down = new THREE.Vector3(0, -1, .05);
-  rBones.thigh.forEach(b => aim(b, new THREE.Vector3(0, -.18, 1)));
-  rBones.calf.forEach(b => aim(b, down));
-  rBones.upperArm.forEach((b, i) => aim(b, new THREE.Vector3((i % 2 ? 1 : -1) * .22, -1, .06)));
+  const armDir = (s) => new THREE.Vector3(s * .3, -1, .12);
+  rBones.thigh.forEach(b => aim(b, new THREE.Vector3(0, -.2, 1)));
+  rBones.calf.forEach(b => aim(b, new THREE.Vector3(0, -1, .06)));
+  rBones.upperArm.forEach((b, i) => aim(b, armDir(i % 2 ? 1 : -1)));
   model.updateMatrixWorld(true);
 }
 
-function fitToSeat() {
-  const b = new THREE.Box3().setFromObject(model);
-  const h = b.getSize(new THREE.Vector3()).y || 1;
-  const s = 1.45 / h;
-  model.scale.multiplyScalar(s);
-  model.updateMatrixWorld(true);
-
-  const pelvis = new THREE.Vector3();
+function measure() {
+  const head = new THREE.Vector3(), pelvis = new THREE.Vector3(), sh = new THREE.Vector3();
+  if (bones.head) bones.head.getWorldPosition(head);
   if (fluidAnchor) fluidAnchor.getWorldPosition(pelvis);
-  else b.getCenter(pelvis);
+  if (rBones.upperArm[0]) rBones.upperArm[0].getWorldPosition(sh);
+  return { head, pelvis, shoulderX: Math.abs(sh.x) };
+}
 
-  const nb = new THREE.Box3().setFromObject(model);
-  const nc = nb.getCenter(new THREE.Vector3());
-  model.position.x -= nc.x;
-  model.position.z -= (pelvis.z + .05);
-  model.position.y -= nb.min.y + 1.0;
+function fit() {
+  if (!fluidAnchor || !bones.head) {
+    const b = new THREE.Box3().setFromObject(model);
+    const h = b.getSize(new THREE.Vector3()).y || 1;
+    model.scale.multiplyScalar(TORSO * 1.6 / h);
+    model.updateMatrixWorld(true);
+    const nb = new THREE.Box3().setFromObject(model);
+    model.position.y -= nb.min.y + 1.0;
+    model.updateMatrixWorld(true);
+    pelvisY = -0.62; feetY = -1.0;
+    return;
+  }
+  let m = measure();
+  const torso = Math.max(.2, m.head.y - m.pelvis.y);
+  figK = TORSO / torso;
+  model.scale.multiplyScalar(figK);
   model.updateMatrixWorld(true);
+
+  m = measure();
+  model.position.x -= m.pelvis.x;
+  model.position.z -= m.pelvis.z;
+  model.position.y += -TORSO - m.pelvis.y;
+  model.updateMatrixWorld(true);
+
+  pelvisY = -TORSO;
+  shoulderW = Math.max(.3, m.shoulderX * 2 * figK);
+  const low = Math.min(...rBones.ankle.slice(0, 2).map(b => {
+    const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
+  }));
+  feetY = isFinite(low) ? low : -1.0;
 }
 
 function placeZones() {
@@ -570,19 +596,13 @@ function placeZones() {
     hips: fluidAnchor, thigh: rBones.thigh[0], calf: rBones.calf[0],
     ankle: rBones.ankle[0], arm: rBones.upperArm[0]
   };
-  const fallback = {
-    ears: [0, .95, 0], neck: [0, .7, .04], armpit: [.2, .4, .05], chest: [0, .35, .12],
-    belly: [0, .2, .14], navel: [0, .1, .15], crotch: [0, -.05, .16], thighs: [.12, -.25, .2],
-    knees: [.13, -.45, .35], soles: [.14, -.6, .55], toes: [.14, -.62, .66]
-  };
   ZONES.forEach(z => {
     const bone = src[z.bone];
+    if (!bone) return;
     const p = new THREE.Vector3();
-    if (bone) {
-      bone.getWorldPosition(p);
-      p.x += z.off[0]; p.y += z.off[1]; p.z += z.off[2];
-    } else p.set(...fallback[z.id]);
-    const hb = new THREE.Mesh(new THREE.SphereGeometry(z.r, 10, 8), hitMat);
+    bone.getWorldPosition(p);
+    p.x += z.off[0] * figK; p.y += z.off[1] * figK; p.z += z.off[2] * figK;
+    const hb = new THREE.Mesh(new THREE.SphereGeometry(z.r * figK, 10, 8), hitMat);
     hb.position.copy(p);
     hb.userData.zone = z;
     group.add(hb);
@@ -592,44 +612,51 @@ function placeZones() {
 
 function buildStation() {
   while (station.children.length) station.remove(station.children[0]);
-  const y0 = -1.1;
-  box(1.9, .16, 1.5, darkMat, 0, y0 + .08, .18);
-  box(1.9, .03, 1.5, goldMat, 0, y0 + .17, .18);
-  box(1.45, .1, 1.05, redMat, 0, y0 + .24, .18);
+  const W = shoulderW * 2.1;            // Grundbreite
+  const y0 = feetY;                     // Boden
+  const seatY = pelvisY - .1;
+  const headY = pelvisY + TORSO;
 
-  const seatY = pelvisY - .12;
-  box(.9, .14, .7, blackMat, 0, seatY, -.06);
-  box(.95, .05, .75, redMat, 0, seatY + .09, -.06);
+  box(W, .12, 1.05, darkMat, 0, y0 + .06, .22);
+  box(W, .025, 1.05, goldMat, 0, y0 + .13, .22);
+  box(W * .82, .07, .8, redMat, 0, y0 + .18, .22);
 
-  box(1.7, 1.6, .16, redMat, 0, y0 + 1.2, -.5, -.08);
-  box(1.25, 1.05, .05, darkMat, 0, y0 + 1.25, -.42, -.08);
-  box(1.95, .1, .66, darkMat, 0, y0 + 2.02, -.32);
+  box(shoulderW * 1.25, .1, .55, blackMat, 0, seatY, -.04);
+  box(shoulderW * 1.32, .04, .6, redMat, 0, seatY + .07, -.04);
+
+  const backH = (headY + .28) - seatY;
+  box(W * .92, backH, .12, redMat, 0, seatY + backH / 2, -.42, -.07);
+  box(W * .66, backH * .8, .04, darkMat, 0, seatY + backH / 2, -.36, -.07);
+  box(W, .07, .5, darkMat, 0, headY + .32, -.3);
+
   [-1, 1].forEach(s => {
-    box(.3, 1.3, .55, redMat, s * .82, y0 + 1, -.16);
-    box(.05, .9, .3, darkMat, s * .65, y0 + 1, -.16);
-    box(.34, .1, .58, goldMat, s * .82, y0 + 1.66, -.16);
+    const tx = s * (W / 2 + .08);
+    box(.22, backH * .9, .42, redMat, tx, seatY + backH * .45, -.1);
+    box(.04, backH * .6, .22, darkMat, tx - s * .12, seatY + backH * .45, -.1);
+    box(.26, .07, .45, goldMat, tx, seatY + backH * .9, -.1);
   });
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.95, .47), new THREE.MeshBasicMaterial({ map: screenTex() }));
-  scr.position.set(0, y0 + 1.32, -.615); scr.rotation.set(.08, Math.PI, 0); station.add(scr);
+
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.8, .4), new THREE.MeshBasicMaterial({ map: screenTex() }));
+  scr.position.set(0, seatY + backH * .78, -.505); scr.rotation.set(.07, Math.PI, 0); station.add(scr);
 
   rBones.ankle.slice(0, 2).forEach(b => {
     const p = new THREE.Vector3(); b.getWorldPosition(p);
-    box(.42, .5, .6, redMat, p.x, feetY + .26, p.z + .04);
-    box(.32, .34, .5, blackMat, p.x, feetY + .28, p.z + .04);
-    const st = new THREE.Mesh(new THREE.TorusGeometry(.07, .014, 8, 20), blackMat);
+    box(.3, .34, .42, redMat, p.x, y0 + .17, p.z + .03);
+    box(.22, .24, .36, blackMat, p.x, y0 + .18, p.z + .03);
+    const st = new THREE.Mesh(new THREE.TorusGeometry(.055, .011, 8, 18), blackMat);
     st.position.set(p.x, p.y + .02, p.z); st.rotation.y = Math.PI / 2; station.add(st);
   });
   rBones.wrist.slice(0, 2).forEach((w, i) => {
     const wp = new THREE.Vector3(); w.getWorldPosition(wp);
-    rod(new THREE.Vector3((i ? -1 : 1) * .68, pelvisY + .62, -.14), wp, .014, darkMat);
+    rod(new THREE.Vector3((i ? -1 : 1) * (W / 2 + .1), seatY + .5, -.1), wp, .011, darkMat);
   });
   if (fluidAnchor) {
     const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.07, .05, .28, 16), darkMat);
-    dev.position.set(hp.x, hp.y - .08, hp.z + .26); dev.rotation.x = Math.PI / 2; station.add(dev);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.045, 14, 10),
+    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.055 * figK, .04 * figK, .22 * figK, 16), darkMat);
+    dev.position.set(hp.x, hp.y - .07 * figK, hp.z + .2 * figK); dev.rotation.x = Math.PI / 2; station.add(dev);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.036 * figK, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .5 }));
-    tip.position.set(hp.x, hp.y - .08, hp.z + .39); station.add(tip);
+    tip.position.set(hp.x, hp.y - .07 * figK, hp.z + .31 * figK); station.add(tip);
   }
 }
 
@@ -660,24 +687,18 @@ function finish(m) {
   model.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(model);
   const size = bb.getSize(new THREE.Vector3());
-  const sc = 2.2 / (Math.max(size.x, size.y, size.z) || 1);
-  model.scale.setScalar(sc);
+  model.scale.setScalar(2.2 / (Math.max(size.x, size.y, size.z) || 1));
   model.updateMatrixWorld(true);
+
   registerBones(model);
   poseSeated();
-  fitToSeat();
-
-  const pelvis = new THREE.Vector3();
-  if (fluidAnchor) fluidAnchor.getWorldPosition(pelvis);
-  pelvisY = pelvis.y;
-  const lowest = Math.min(...rBones.ankle.slice(0, 2).map(b => {
-    const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
-  }));
-  feetY = isFinite(lowest) ? lowest : -1.05;
+  fit();
 
   group.add(model);
   placeZones();
   buildStation();
+  floor.position.y = feetY - .03;
+  ring.position.y = feetY - .028;
   setFoot('off');
   boot();
 }
@@ -693,7 +714,7 @@ function dummy() {
     mk(new THREE.CapsuleGeometry(.09, .3, 6, 10), cloth, s * .14, -.58, .2, Math.PI / 2);
     mk(new THREE.CapsuleGeometry(.07, .28, 6, 10), cloth, s * .15, -.78, .46, 1.35);
     mk(new THREE.BoxGeometry(.13, .07, .24), skin, s * .15, -.92, .6);
-    mk(new THREE.CapsuleGeometry(.055, .3, 6, 10), skin, s * .26, -.42, .04, 0);
+    mk(new THREE.CapsuleGeometry(.055, .3, 6, 10), skin, s * .26, -.42, .04);
   });
   g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   return g;
@@ -734,6 +755,7 @@ stage.addEventListener('pointermove', e => {
   if (hit) {
     hoverZone = hit.object.userData.zone;
     toolGroup.visible = true;
+    toolGroup.scale.setScalar(figK);
     toolGroup.position.copy(hit.point).add(new THREE.Vector3(0, 0, .03));
     toolGroup.lookAt(hit.point.clone().add(new THREE.Vector3(0, 0, 1)));
   } else { hoverZone = null; toolGroup.visible = false; }
@@ -828,7 +850,7 @@ function loop() {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
   if (pouring > 0) {
     pouring -= dt;
-    if (pouring <= 0) { caught = 0; $('catchStep').textContent = ''; }
+    if (pouring <= 0) { caught = 0; $('catchStep').textContent = 'Nochmal klicken zum Abfüllen'; }
   }
   controls.update();
   renderer.render(scene, camera);
@@ -838,12 +860,12 @@ loop();
 
 /* ---------- Boot ---------- */
 const CAMS = {
-  wide: [[0, .1, 4.6], [0, -.15, 0]], front: [[0, .1, 3.1], [0, -.15, 0]],
-  side: [[3.1, .1, 0], [0, -.15, 0]], rear: [[0, .2, -3.2], [0, 0, 0]],
-  face: [[0, .5, 1.1], [0, .45, 0]], belly: [[0, -.05, 1.35], [0, -.05, 0]],
-  pants: [[0, -.35, 1.4], [0, -.35, 0]], feet: [[0, -.7, 1.6], [0, -.7, .5]],
-  shoes: [[0, -.85, 1.3], [0, -.85, .5]], toes: [[0, -.8, 1.05], [0, -.8, .6]],
-  top: [[0, 2.6, 1], [0, 0, .2]]
+  wide: [[0, -.35, 3.2], [0, -.5, 0]], front: [[0, -.35, 2.3], [0, -.5, 0]],
+  side: [[2.6, -.35, 0], [0, -.5, 0]], rear: [[0, -.2, -2.8], [0, -.1, 0]],
+  face: [[0, .05, 1.0], [0, 0, 0]], belly: [[0, -.45, 1.2], [0, -.45, 0]],
+  pants: [[0, -.72, 1.2], [0, -.72, 0]], feet: [[0, -.95, 1.3], [0, -.95, .4]],
+  shoes: [[0, -1.0, 1.05], [0, -1.0, .45]], toes: [[0, -.98, .85], [0, -.98, .55]],
+  top: [[0, 2.2, .9], [0, -.5, .2]]
 };
 function goto(name) {
   const [p, g] = CAMS[name];
@@ -863,7 +885,7 @@ $('size06').textContent = 'Humanoid · HD';
 $('download06').style.width = '30%';
 
 new GLTFLoader().load(
-  'https://threejs.org/examples/models/gltf/Xbot.glb',
+  MODEL,
   g => { $('download06').style.width = '100%'; $('amount06').textContent = '100%'; finish(g.scene); },
   e => { if (e.total) $('download06').style.width = Math.round(e.loaded / e.total * 90) + '%'; },
   () => {
@@ -890,7 +912,6 @@ $('front').onclick = e => { front = !front; e.currentTarget.setAttribute('aria-c
 $('back').onclick = e => {
   back = !back; e.currentTarget.setAttribute('aria-checked', back);
   if (back && foot !== 'off') setFoot('off');
-  document.querySelectorAll('#soleTools button').forEach(b => { if (b.dataset.sole !== 'hand') b.disabled = back && foot === 'on'; });
 };
 $('shoe').onclick = e => { shoeOdor = !shoeOdor; e.currentTarget.setAttribute('aria-checked', shoeOdor); };
 $('collect').onclick = e => {
@@ -961,7 +982,7 @@ $('pullAll').onclick = () => {
   setFoot('off');
 };
 
-const blindBand = new THREE.Mesh(new THREE.TorusGeometry(.11, .014, 8, 26, Math.PI),
+const blindBand = new THREE.Mesh(new THREE.TorusGeometry(.1, .013, 8, 26, Math.PI),
   new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .7 }));
 blindBand.rotation.x = Math.PI / 2;
 blindBand.visible = false;
@@ -977,6 +998,7 @@ setInterval(() => {
   rBones.head.getWorldPosition(_bp);
   blindBand.position.copy(_bp);
   blindBand.position.y += .02;
+  blindBand.scale.setScalar(figK);
 }, 30);
 
 $('torn').onclick = e => {
