@@ -506,7 +506,7 @@ function screenTex() {
 
 /* ---------- Figur ---------- */
 const group = new THREE.Group(); scene.add(group);
-let model = null, figK = 1, pelvisY = -.55, feetY = -.95, shoulderW = .3;
+let model = null, figK = 1, pelvisY = -.55, feetY = -.95, shoulderW = .3, figW = .4, figD = .4;
 const bones = { head: null, spine: null, ears: [], jaw: null };
 const baseRot = new Map();
 const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [] };
@@ -593,6 +593,9 @@ function fit() {
 
   pelvisY = -TORSO;
   shoulderW = Math.max(.26, m.shoulderX * 2 * figK);
+  const nb = new THREE.Box3().setFromObject(model);
+  figW = Math.max(.3, nb.max.x - nb.min.x);
+  figD = Math.max(.3, nb.max.z - nb.min.z);
   const low = Math.min(...rBones.ankle.slice(0, 2).map(b => {
     const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
   }));
@@ -625,58 +628,66 @@ function buildStation() {
   const y0 = feetY;
   const seatY = pelvisY - .09 * S;
   const headY = pelvisY + TORSO;
-  const seatW = Math.max(shoulderW * 1.3, .3 * S * 2);
+  const seatW = figW * .82;
 
-  box(1.25 * S, .1 * S, .95 * S, darkMat, 0, y0 + .05 * S, .16 * S);
-  box(1.25 * S, .02 * S, .95 * S, goldMat, 0, y0 + .105 * S, .16 * S);
+  const tmp = new THREE.Vector3();
+  const ankles = rBones.ankle.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
+  const az = ankles.length ? Math.max(...ankles.map(a => a.z)) : .4 * S;
+  const baseFront = az + .24 * S, baseBack = -.52 * S;
+  const baseD = baseFront - baseBack, baseZ = (baseFront + baseBack) / 2;
+  const baseW = figW * 1.9;
 
-  box(.72 * S, (seatY - y0 - .1 * S), .56 * S, redMat, 0, (y0 + .1 * S + seatY) / 2, -.02 * S);
-  box(.56 * S, (seatY - y0 - .1 * S) * .75, .05 * S, darkMat, 0, (y0 + .1 * S + seatY) / 2, .27 * S);
+  box(baseW, .1 * S, baseD, darkMat, 0, y0 + .05 * S, baseZ);
+  box(baseW, .02 * S, baseD, goldMat, 0, y0 + .105 * S, baseZ);
 
-  box(seatW, .09 * S, .46 * S, blackMat, 0, seatY + .045 * S, -.02 * S);
-  box(seatW * 1.03, .035 * S, .48 * S, redMat, 0, seatY + .1 * S, -.02 * S);
+  box(.72 * S, (seatY - y0 - .1 * S), .56 * S, redMat, 0, (y0 + .1 * S + seatY) / 2, -.1 * S);
+  box(.56 * S, (seatY - y0 - .1 * S) * .75, .05 * S, darkMat, 0, (y0 + .1 * S + seatY) / 2, .19 * S);
 
-  const backH = (headY + .22 * S) - seatY;
-  box(seatW * .9, backH, .09 * S, redMat, 0, seatY + backH / 2, -.3 * S, -.05);
-  box(seatW * .55, backH * .7, .04 * S, darkMat, 0, seatY + backH / 2, -.26 * S, -.05);
-  box(seatW * 1.1, .06 * S, .4 * S, darkMat, 0, headY + .3 * S, -.22 * S);
+  box(seatW, .09 * S, .52 * S, blackMat, 0, seatY + .045 * S, -.1 * S);
+  box(seatW * 1.03, .035 * S, .54 * S, redMat, 0, seatY + .1 * S, -.1 * S);
+
+  const backH = (headY + .2 * S) - seatY;
+  box(seatW * .95, backH, .09 * S, redMat, 0, seatY + backH / 2, -.4 * S, -.05);
+  box(seatW * .6, backH * .7, .04 * S, darkMat, 0, seatY + backH / 2, -.35 * S, -.05);
+  box(seatW * 1.25, .06 * S, .38 * S, darkMat, 0, headY + .45 * S, -.26 * S);
 
   [-1, 1].forEach(s => {
     const ax = s * (seatW / 2 + .04 * S);
-    box(.05 * S, .045 * S, .42 * S, goldMat, ax, seatY + .2 * S, -.02 * S);
-    box(.04 * S, .16 * S, .04 * S, darkMat, ax, seatY + .12 * S, .16 * S);
+    box(.05 * S, .045 * S, .46 * S, goldMat, ax, seatY + .2 * S, -.08 * S);
+    box(.04 * S, .16 * S, .04 * S, darkMat, ax, seatY + .12 * S, .12 * S);
   });
 
   [-1, 1].forEach(s => {
-    const tx = s * (seatW / 2 + .3 * S);
-    box(.2 * S, backH * .95, .34 * S, redMat, tx, seatY + backH * .47, -.1 * S);
-    box(.035 * S, backH * .65, .18 * S, darkMat, tx - s * .11 * S, seatY + backH * .47, -.1 * S);
-    box(.24 * S, .06 * S, .36 * S, goldMat, tx, seatY + backH * .95, -.1 * S);
+    const tx = s * (seatW / 2 + .28 * S);
+    box(.18 * S, backH * .95, .22 * S, redMat, tx, seatY + backH * .47, -.16 * S);
+    box(.03 * S, backH * .6, .1 * S, darkMat, tx - s * .1 * S, seatY + backH * .47, -.16 * S);
+    box(.22 * S, .06 * S, .24 * S, goldMat, tx, seatY + backH * .95, -.16 * S);
   });
 
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(.72 * S, .36 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
-  scr.position.set(0, seatY + backH * .72, -.36 * S); scr.rotation.set(.05, Math.PI, 0); station.add(scr);
+  scr.position.set(0, seatY + backH * .72, -.46 * S); scr.rotation.set(.05, Math.PI, 0); station.add(scr);
 
-  [-1, 1].forEach(s => {
-    const px = s * .12 * S, pz = .36 * S;
-    box(.26 * S, .26 * S, .34 * S, redMat, px, y0 + .13 * S, pz);
-    box(.19 * S, .17 * S, .28 * S, blackMat, px, y0 + .14 * S, pz);
-    box(.26 * S, .04 * S, .05 * S, goldMat, px, y0 + .26 * S, pz + .14 * S);
+  ankles.forEach(a => {
+    box(.24 * S, .24 * S, .32 * S, redMat, a.x, y0 + .12 * S, a.z + .02 * S);
+    box(.18 * S, .16 * S, .26 * S, blackMat, a.x, y0 + .13 * S, a.z + .02 * S);
+    box(.24 * S, .04 * S, .05 * S, goldMat, a.x, y0 + .24 * S, a.z + .15 * S);
   });
 
   rBones.wrist.slice(0, 2).forEach((w, i) => {
     const wp = new THREE.Vector3(); w.getWorldPosition(wp);
-    rod(new THREE.Vector3((i ? -1 : 1) * (seatW / 2 + .3 * S), seatY + .5 * S, -.1 * S), wp, .009 * S, darkMat);
+    rod(new THREE.Vector3((i ? -1 : 1) * (seatW / 2 + .28 * S), seatY + .5 * S, -.16 * S), wp, .009 * S, darkMat);
   });
 
   if (fluidAnchor) {
     const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
     const dev = new THREE.Mesh(new THREE.CylinderGeometry(.055 * S, .04 * S, .24 * S, 16), darkMat);
-    dev.position.set(hp.x, hp.y - .07 * S, hp.z + .22 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
+    dev.position.set(hp.x, hp.y - .07 * S, hp.z + .24 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
     const tip = new THREE.Mesh(new THREE.SphereGeometry(.035 * S, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .5 }));
-    tip.position.set(hp.x, hp.y - .07 * S, hp.z + .34 * S); station.add(tip);
+    tip.position.set(hp.x, hp.y - .07 * S, hp.z + .36 * S); station.add(tip);
   }
+
+  ring.scale.setScalar(Math.max(1, baseW / 1.4));
 }
 
 function registerBones(m) {
@@ -838,7 +849,7 @@ function tick(dt) {
 const dbg = $('dbg');
 const _dq = new THREE.Quaternion(), _dv = new THREE.Vector3(), _da = new THREE.Vector3(), _db = new THREE.Vector3();
 function updateDbg() {
-  if (!dbg.classList.contains || !document.body.classList.contains('dbg')) return;
+  if (!document.body.classList.contains('dbg')) return;
   if (rBones.ankle[0]) rBones.ankle[0].getWorldPosition(_da);
   if (rBones.ankle[1]) rBones.ankle[1].getWorldPosition(_db);
   let armY = 0;
@@ -848,7 +859,7 @@ function updateDbg() {
     armY = _dv.y;
   }
   dbg.textContent =
-    `figK ${figK.toFixed(3)}  pelvis ${pelvisY.toFixed(3)}  feet ${feetY.toFixed(3)}  shW ${shoulderW.toFixed(3)}\n` +
+    `figK ${figK.toFixed(3)}  pelvis ${pelvisY.toFixed(3)}  feet ${feetY.toFixed(3)}  shW ${shoulderW.toFixed(3)}  figW ${figW.toFixed(3)}\n` +
     `ankleA ${_da.x.toFixed(2)} ${_da.y.toFixed(2)} ${_da.z.toFixed(2)}\n` +
     `ankleB ${_db.x.toFixed(2)} ${_db.y.toFixed(2)} ${_db.z.toFixed(2)}\n` +
     `armY ${armY.toFixed(2)}  (nah -1 = hängt)   zones ${hitboxes.length}`;
