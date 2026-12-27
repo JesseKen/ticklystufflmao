@@ -91,7 +91,7 @@ svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width:
 #quick button { font-size: 12px; }
 #quick button[aria-pressed="true"] { color: var(--lime); background: #f4ff4015; box-shadow: inset 0 2px var(--lime); }
 #views { bottom: var(--bottom); left: 50%; transform: translateX(-50%);
-  width: min(684px, calc(100% - var(--side) * 2 - 120px)); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  width: min(760px, calc(100% - var(--side) * 2 - 120px)); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 #views i { height: 15px; width: 1px; flex: 0 0 auto; align-self: center; background: #ffffff40; margin: 0 3px; }
 #views button { flex: 1 0 auto; font-size: clamp(11px,1vw,13px); font-weight: 500; padding: 0 3px; }
 #views button[aria-pressed="true"], .multi button[aria-pressed="true"] { color: #171c1d; font-weight: 700; background: var(--lime); }
@@ -209,7 +209,7 @@ h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
 body.dbg #dbg { display: block; }
 
 @media (max-width: 1200px) { #quick { width: auto; } #quick button { min-width: 38px; } #quick span { display: none; } }
-@media (max-width: 960px) { #views { width: min(620px, calc(100% - 60px)); gap: 1px; } }
+@media (max-width: 960px) { #views { width: min(660px, calc(100% - 60px)); gap: 1px; } }
 @media (max-height: 680px) { :root { --edge: 12px; --row: 34px; --dock: 39px; } }
 </style>
 </head>
@@ -280,7 +280,8 @@ body.dbg #dbg { display: block; }
   <nav id="views" class="glass" aria-label="Kamerapositionen">
     <button data-cam="wide">Wide</button><button data-cam="front">Front</button><button data-cam="side">Side</button>
     <button data-cam="rear">Rear</button><i></i><button data-cam="face">Face</button><button data-cam="belly">Belly</button>
-    <button data-cam="pants">Hose</button><button data-cam="feet">Feet</button><button data-cam="shoes">Shoes</button>
+    <button data-cam="masturbator">Masturbator</button><button data-cam="pants">Hose</button>
+    <button data-cam="feet">Feet</button><button data-cam="shoes">Shoes</button>
     <button data-cam="toes">Toes</button><button data-cam="top">Top</button>
   </nav>
 
@@ -367,19 +368,21 @@ body.dbg #dbg { display: block; }
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 const TORSO = 0.55;
+const MODEL = 'komano.glb';
 if (location.search.includes('debug')) document.body.classList.add('dbg');
 
 const TXT = {
-  de: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly', pants: 'Hose',
-        feet: 'Feet', shoes: 'Shoes', toes: 'Toes', top: 'Top' },
-  en: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly', pants: 'Pants',
-        feet: 'Feet', shoes: 'Shoes', toes: 'Toes', top: 'Top' }
+  de: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly',
+        masturbator: 'Masturbator', pants: 'Hose', feet: 'Feet', shoes: 'Shoes', toes: 'Toes', top: 'Top' },
+  en: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly',
+        masturbator: 'Masturbator', pants: 'Pants', feet: 'Feet', shoes: 'Shoes', toes: 'Toes', top: 'Top' }
 };
 let lang = 'de';
 
@@ -414,7 +417,7 @@ function moan(power, pitch = 1) {
     const g = audioCtx.createGain(); g.gain.value = i ? .3 : 1;
     const lfo = audioCtx.createOscillator(); lfo.frequency.value = 5.2 + i;
     const lg = audioCtx.createGain(); lg.gain.value = 4 + power * 5;
-    lfo.connect(lg); lg.connect(o.frequency);
+    lfo.connect(lg); lfo.connect(o.frequency);
     o.connect(g); g.connect(f);
     o.start(t); o.stop(t + dur + .05); lfo.start(t); lfo.stop(t + dur + .05);
   });
@@ -434,10 +437,10 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.minDistance = .3; controls.maxDistance = 20;
 controls.target.set(0, -.5, 0);
 
-scene.add(new THREE.AmbientLight(0xffffff, 1.75));
-const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2.5, 4, 3); scene.add(key);
+scene.add(new THREE.AmbientLight(0xffffff, 1.7));
+const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(2.5, 4, 3); scene.add(key);
 const rim = new THREE.DirectionalLight(0x88aaff, 1.2); rim.position.set(-3, 2, -2); scene.add(rim);
-const fill = new THREE.DirectionalLight(0xffd9b0, .7); fill.position.set(-1.5, 1, 2.5); scene.add(fill);
+const fill = new THREE.DirectionalLight(0xffd9b0, .75); fill.position.set(-1.5, 1, 2.5); scene.add(fill);
 
 const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64),
   new THREE.MeshStandardMaterial({ color: 0x1a2129, roughness: .95 }));
@@ -458,15 +461,16 @@ const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGr
 }
 
 /* ---------- Materialien ---------- */
-const redMat = new THREE.MeshStandardMaterial({ color: 0x8f3a28, roughness: .55, metalness: .15 });
-const redDark = new THREE.MeshStandardMaterial({ color: 0x63241a, roughness: .6, metalness: .2 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x262c31, roughness: .7 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0x8f979e, roughness: .32, metalness: .85 });
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xc09a56, roughness: .3, metalness: .8 });
-const blackMat = new THREE.MeshStandardMaterial({ color: 0x121619, roughness: .55 });
-const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1c2124, roughness: .95 });
-const ledMat = new THREE.MeshStandardMaterial({ color: 0xdffb52, emissive: 0x9fc428, emissiveIntensity: 1.6, roughness: .4 });
-const glowMat = new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff9b45, emissiveIntensity: 1.4, roughness: .5 });
+const redMat = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5, metalness: .2 });
+const redDark = new THREE.MeshStandardMaterial({ color: 0x6b2418, roughness: .55, metalness: .25 });
+const navyMat = new THREE.MeshStandardMaterial({ color: 0x27313d, roughness: .45, metalness: .35 });
+const navyDark = new THREE.MeshStandardMaterial({ color: 0x171e26, roughness: .5, metalness: .3 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xb3bbc2, roughness: .25, metalness: .9 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a55c, roughness: .25, metalness: .85 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f1316, roughness: .5 });
+const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: .95 });
+const ledMat = new THREE.MeshStandardMaterial({ color: 0xe8ff62, emissive: 0xb5d92c, emissiveIntensity: 1.7, roughness: .4 });
+const glowMat = new THREE.MeshStandardMaterial({ color: 0xffd9a8, emissive: 0xffa64d, emissiveIntensity: 1.3, roughness: .5 });
 
 /* ---------- Figur-Gerüst ---------- */
 const group = new THREE.Group(); scene.add(group);
@@ -477,6 +481,7 @@ let fluidAnchor = null;
 const outfit = { top: [], bottom: [], shoes: [], socks: [], accessories: [] };
 const dress = { top: [], bottom: [], shoes: [], socks: [], tail: [] };
 let figRoot = null, headGrp = null, tailGrp = null;
+const shelfProps = { shoe: [], sock: [] };
 
 const ZONES = [
   { id: 'ears', r: .085, sens: 1.7, grp: 'body', bone: 'head', off: [0, .11, .02] },
@@ -488,8 +493,8 @@ const ZONES = [
   { id: 'crotch', r: .08, sens: 2.4, grp: 'belly', bone: 'hips', off: [0, -.03, .1] },
   { id: 'thighs', r: .09, sens: 1.5, grp: 'belly', bone: 'thigh', off: [0, -.08, .04] },
   { id: 'knees', r: .08, sens: 1.6, grp: 'body', bone: 'calf', off: [0, .02, .04] },
-  { id: 'soles', r: .08, sens: 2.3, grp: 'soles', bone: 'ankle', off: [0, -.01, .04] },
-  { id: 'toes', r: .06, sens: 2.7, grp: 'soles', bone: 'ankle', off: [0, -.01, .1] }
+  { id: 'soles', r: .08, sens: 2.3, grp: 'soles', bone: 'ankle', off: [0, -.01, -.06] },
+  { id: 'toes', r: .06, sens: 2.7, grp: 'soles', bone: 'ankle', off: [0, -.01, -.13] }
 ];
 const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
 let hitboxes = [];
@@ -497,29 +502,28 @@ let hitboxes = [];
 /* ---------- Charakter-Materialien ---------- */
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xdfa47c, roughness: .62 });
 const skinDeep = new THREE.MeshStandardMaterial({ color: 0xcf9068, roughness: .65 });
-const hairMat = new THREE.MeshStandardMaterial({ color: 0xa81c28, roughness: .6 });
-const hairDeep = new THREE.MeshStandardMaterial({ color: 0x74111d, roughness: .66 });
-const hairDark = new THREE.MeshStandardMaterial({ color: 0x2a1013, roughness: .8 });
-const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1a1f24, roughness: .62 });
-const jacketLite = new THREE.MeshStandardMaterial({ color: 0x2b3238, roughness: .7 });
-const jacketTrim = new THREE.MeshStandardMaterial({ color: 0x8e1a24, roughness: .5 });
-const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe4e6df, roughness: .9 });
-const pantsMat = new THREE.MeshStandardMaterial({ color: 0x44502f, roughness: .93 });
-const pantsDark = new THREE.MeshStandardMaterial({ color: 0x2e3720, roughness: .93 });
-const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f5, roughness: .5 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x16233f, roughness: .55 });
+const hairDeep = new THREE.MeshStandardMaterial({ color: 0x0e1729, roughness: .6 });
+const hairLight = new THREE.MeshStandardMaterial({ color: 0xc9cdd4, roughness: .55 });
+const jacketMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .6 });
+const jacketLite = new THREE.MeshStandardMaterial({ color: 0xd4d8db, roughness: .5 });
+const jacketTrim = new THREE.MeshStandardMaterial({ color: 0xc3e23a, roughness: .45 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0x181d23, roughness: .9 });
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2b323a, roughness: .9 });
+const pantsDark = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: .9 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: .5 });
 const shoeDark = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: .7 });
-const shoeRed = new THREE.MeshStandardMaterial({ color: 0xa81c28, roughness: .5 });
+const shoeRed = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5 });
 const sockMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f7, roughness: .95 });
-const wrapMat = new THREE.MeshStandardMaterial({ color: 0x8e1a24, roughness: .85 });
-const gloveMat = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: .8 });
+const gloveMat = new THREE.MeshStandardMaterial({ color: 0x121619, roughness: .8 });
 const tipMat = new THREE.MeshStandardMaterial({ color: 0xc4706a, roughness: .45 });
-const eyeDark = new THREE.MeshStandardMaterial({ color: 0x3d1015, roughness: .3 });
-const eyeIris = new THREE.MeshStandardMaterial({ color: 0xe03a41, roughness: .25 });
+const eyeDark = new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: .3 });
+const eyeIris = new THREE.MeshStandardMaterial({ color: 0x8e7fb5, roughness: .25 });
 const eyeGlow = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const goldBit = new THREE.MeshStandardMaterial({ color: 0xd8b164, roughness: .3, metalness: .75 });
-const tailBase = new THREE.MeshStandardMaterial({ color: 0x2b1216, roughness: .85 });
-const tailFur = new THREE.MeshStandardMaterial({ color: 0xa81c28, roughness: .9 });
-const tailTip = new THREE.MeshStandardMaterial({ color: 0xf0dcd4, roughness: .9 });
+const tailBase = new THREE.MeshStandardMaterial({ color: 0x141d33, roughness: .85 });
+const tailFur = new THREE.MeshStandardMaterial({ color: 0x16233f, roughness: .9 });
+const tailTip = new THREE.MeshStandardMaterial({ color: 0xe6e9ec, roughness: .9 });
 const bladeMat = new THREE.MeshStandardMaterial({ color: 0x3a4249, roughness: .35, metalness: .8 });
 
 function classify(n) {
@@ -592,11 +596,11 @@ function panel(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); station.add(m); return m;
 }
-function cyl(r1, r2, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, seg = 12) {
+function cyl(r1, r2, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, seg = 14) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); station.add(m); return m;
 }
-function rod(a, b, r, mat, seg = 8) {
+function rod(a, b, r, mat, seg = 10) {
   const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
   if (!len) return;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), mat);
@@ -608,215 +612,198 @@ function cable(a, b, sag, r, mat) {
   const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(.5);
   mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, r, 6, false), mat);
-  station.add(m);
+  station.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, r, 6, false), mat));
 }
-function dial(x, y, z, ry) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; station.add(g);
-  const back = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .018, 20), steelMat);
-  back.rotation.x = Math.PI / 2; g.add(back);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(.042, 20), new THREE.MeshStandardMaterial({ color: 0xdffb52, emissive: 0x6d8a14, emissiveIntensity: .5 }));
-  face.position.z = .011; g.add(face);
-  const needle = new THREE.Mesh(new THREE.BoxGeometry(.004, .032, .003), blackMat);
-  needle.position.set(0, .012, .013); needle.rotation.z = rnd(-.7, .7); g.add(needle);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .01, 8), blackMat);
-  hub.rotation.x = Math.PI / 2; hub.position.z = .014; g.add(hub);
-}
-function buttonPad(x, y, z, ry) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; station.add(g);
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(.16, .22, .02), steelMat); g.add(plate);
-  for (let i = 0; i < 6; i++) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .014, 10),
-      i % 3 === 0 ? ledMat : i % 3 === 1 ? redDark : darkMat);
-    b.rotation.x = Math.PI / 2;
-    b.position.set(-.045 + (i % 3) * .045, .055 - Math.floor(i / 3) * .075, .014);
-    g.add(b);
-  }
-}
-function ledStrip(x, y, z, h, ry = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.012, h, .012), ledMat);
-  m.position.set(x, y, z); m.rotation.y = ry; station.add(m);
+function vent(x, y, z, n, w, gap, ry = 0) {
+  for (let i = 0; i < n; i++) panel(w, .008, .012, navyDark, x, y + i * gap, z, 0, ry, 0);
 }
 function screenTex() {
-  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 340;
+  const cv = document.createElement('canvas'); cv.width = 700; cv.height = 380;
   const c = cv.getContext('2d');
-  c.fillStyle = '#0b100e'; c.fillRect(0, 0, 640, 340);
-  c.strokeStyle = '#2c3d2e'; c.lineWidth = 5; c.strokeRect(8, 8, 624, 324);
-  c.fillStyle = '#c9f24a'; c.font = 'bold 14px Consolas,monospace';
-  ['Codename', 'Sex', 'Birthday', 'Race', 'Heart rate'].forEach((s, i) => c.fillText(s, [24, 190, 258, 398, 500][i], 44));
-  c.font = 'bold 21px Consolas,monospace';
-  ['KOMANO', 'Male', 'Aug 16', 'Perro', '115'].forEach((s, i) => c.fillText(s, [24, 190, 258, 398, 500][i], 72));
+  c.fillStyle = '#0a0f0d'; c.fillRect(0, 0, 700, 380);
+  c.strokeStyle = '#2c3d2e'; c.lineWidth = 6; c.strokeRect(9, 9, 682, 362);
+  c.fillStyle = '#c9f24a'; c.font = 'bold 15px Consolas,monospace';
+  ['Codename', 'Sex', 'Birthday', 'Race', 'Heart rate', 'BPM'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520, 610][i], 44));
+  c.font = 'bold 24px Consolas,monospace';
+  ['Komano', 'Male', 'Aug 16', 'Perro', '78'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520][i], 76));
+  c.fillStyle = '#7dff6a'; c.font = 'bold 30px Consolas,monospace'; c.fillText('79', 520, 118);
+  c.strokeStyle = '#7dff6a'; c.lineWidth = 3; c.beginPath();
+  for (let i = 0; i < 26; i++) c.lineTo(560 + i * 5, 108 + Math.sin(i * .9) * 14);
+  c.stroke();
   c.font = '12px Consolas,monospace';
   [['Strength', 'Standard'], ['Intellect', 'Standard'], ['Sexual ability', 'Standard']].forEach((r, i) => {
-    c.fillStyle = '#8fb03a'; c.fillText(r[0], 24, 110 + i * 22);
-    c.fillStyle = '#c9f24a'; c.fillText(r[1], 128, 110 + i * 22);
+    c.fillStyle = '#8fb03a'; c.fillText(r[0], 26, 150 + i * 22);
+    c.fillStyle = '#c9f24a'; c.fillText(r[1], 140, 150 + i * 22);
   });
   c.fillStyle = '#8fb03a';
-  c.fillText('Torso sensitivity', 248, 110); c.fillText('Sole sensitivity', 248, 132); c.fillText('Glans sensitivity', 248, 154);
+  c.fillText('Torso sensitivity', 280, 150); c.fillText('Sole sensitivity', 280, 172); c.fillText('Glans sensitivity', 280, 194);
   c.fillStyle = '#c9f24a';
-  c.fillText('High', 388, 110); c.fillText('High', 388, 132); c.fillText('Very high', 388, 154);
-  c.fillStyle = '#8fb03a'; c.fillText('Blood pressure', 478, 110);
-  c.fillStyle = '#c9f24a'; c.font = 'bold 17px Consolas,monospace'; c.fillText('138/82', 478, 132);
+  c.fillText('High', 420, 150); c.fillText('High', 420, 172); c.fillText('Very high', 420, 194);
+  c.fillStyle = '#8fb03a'; c.fillText('Blood pressure', 520, 150);
+  c.fillStyle = '#c9f24a'; c.font = 'bold 18px Consolas,monospace'; c.fillText('116/74', 520, 174);
   c.font = '12px Consolas,monospace'; c.fillStyle = '#8fb03a';
-  c.fillText('Semen production rate', 24, 224);
-  c.fillStyle = '#c9f24a'; c.fillText('>> HIGH (boosted)', 200, 224);
-  c.strokeStyle = '#3f5a26';
-  c.beginPath();
-  for (let i = 0; i < 120; i++) c.lineTo(24 + i * 5, 300 - Math.abs(Math.sin(i * .38)) * 30);
-  c.stroke();
+  c.fillText('Semen production rate', 26, 244);
+  c.fillStyle = '#c9f24a'; c.fillText('>> HIGH (boosted)', 210, 244);
+  c.fillStyle = '#8fb03a'; c.fillText('Status', 26, 290);
+  c.fillStyle = '#c9f24a'; c.fillText('RESTRAINED', 90, 290);
+  c.strokeStyle = '#2c3d2e'; c.lineWidth = 2;
+  c.strokeRect(210, 268, 200, 34);
+  c.fillStyle = '#7dff6a'; c.font = 'bold 16px Consolas,monospace'; c.fillText('CK6', 600, 300);
+  c.font = '10px Consolas,monospace'; c.fillStyle = '#8fb03a'; c.fillText('STATION', 596, 316);
   return new THREE.CanvasTexture(cv);
 }
 
 function buildStation() {
   while (station.children.length) station.remove(station.children[0]);
+  shelfProps.shoe.length = 0; shelfProps.sock.length = 0;
   const S = TORSO;
   const y0 = feetY;
-  const seatY = pelvisY - .06 * S;
+  const seatY = pelvisY - .05 * S;
   const headY = pelvisY + TORSO;
-  const seatW = hipW * 1.5;
-  const shoulderY = pelvisY + TORSO * .62;
+  const seatW = hipW * 1.25;
 
   const tmp = new THREE.Vector3();
   const ankles = rBones.ankle.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
   const wrists = rBones.wrist.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
-  const az = ankles.length ? Math.max(...ankles.map(a => a.z)) : .4 * S;
-  const baseFront = az + .24 * S, baseBack = -.66 * S;
+  const az = ankles.length ? Math.min(...ankles.map(a => a.z)) : -.2 * S;
+  const baseFront = .5 * S, baseBack = az - .24 * S;
   const baseD = baseFront - baseBack, baseZ = (baseFront + baseBack) / 2;
-  const baseW = seatW * 1.85;
-  const topY = headY + .55 * S;
+  const baseW = seatW * 2.5;
+  const topY = headY + .34 * S;
+  const backWall = az - .06 * S;
 
   /* Grundplatte */
-  panel(baseW, .085 * S, baseD, darkMat, 0, y0 + .042 * S, baseZ);
-  panel(baseW * 1.03, .022 * S, baseD * 1.02, steelMat, 0, y0 + .095 * S, baseZ);
-  panel(baseW * .96, .012 * S, baseD * .96, redDark, 0, y0 + .108 * S, baseZ);
+  panel(baseW, .1 * S, baseD, navyDark, 0, y0 + .05 * S, baseZ);
+  panel(baseW * 1.02, .024 * S, baseD * 1.01, navyMat, 0, y0 + .105 * S, baseZ);
+  panel(baseW * .93, .012 * S, baseD * .94, redDark, 0, y0 + .12 * S, baseZ);
+  panel(baseW * .9, .016 * S, .05 * S, ledMat, 0, y0 + .1 * S, baseFront - .04 * S);
   [-1, 1].forEach(s => {
-    ledStrip(s * baseW * .47, y0 + .085 * S, baseZ, baseD * .82, Math.PI / 2);
+    panel(.05 * S, .016 * S, baseD * .84, ledMat, s * baseW * .46, y0 + .1 * S, baseZ);
     for (let i = -1; i <= 1; i += 2) {
-      cyl(.018, .018, .016, goldMat, s * baseW * .44, y0 + .1 * S, baseZ + i * baseD * .44, 0, 0, 0, 8);
+      cyl(.02, .02, .018, goldMat, s * baseW * .43, y0 + .11 * S, baseZ + i * baseD * .42, 0, 0, 0, 8);
     }
+    panel(.06 * S, .05 * S, baseD * .9, steelMat, s * baseW * .49, y0 + .07 * S, baseZ);
   });
-  panel(baseW * .9, .04 * S, .06 * S, goldMat, 0, y0 + .09 * S, baseFront - .02 * S);
 
-  /* Sockel unter dem Sitz */
-  panel(seatW * .74, (seatY - y0 - .12 * S), .52 * S, darkMat, 0, (y0 + .12 * S + seatY) / 2, -.14 * S);
+  /* Sattel */
+  panel(seatW, .07 * S, .4 * S, blackMat, 0, seatY + .035 * S, .02 * S);
+  panel(seatW * 1.05, .026 * S, .42 * S, redMat, 0, seatY + .082 * S, .02 * S);
+  panel(seatW * .9, .02 * S, .34 * S, redDark, 0, seatY + .096 * S, .02 * S);
   [-1, 1].forEach(s => {
-    cyl(.026, .026, seatY - y0 - .16 * S, steelMat, s * seatW * .3, (y0 + .14 * S + seatY) / 2, -.14 * S);
-    cyl(.038, .03, .06 * S, goldMat, s * seatW * .3, y0 + .16 * S, -.14 * S);
+    cyl(.03 * S, .03 * S, .34 * S, redMat, s * seatW * .52, seatY + .09 * S, .02 * S, Math.PI / 2);
   });
-  panel(seatW * .6, .03 * S, .05 * S, ledMat, 0, (y0 + seatY) / 2, .12 * S);
+  cyl(.024 * S, .024 * S, seatY - y0 - .14 * S, steelMat, 0, (y0 + .14 * S + seatY) / 2, -.02 * S);
+  panel(.16 * S, .06 * S, .12 * S, goldMat, 0, y0 + .16 * S, -.02 * S);
 
-  /* Sitz */
-  panel(seatW, .075 * S, .54 * S, blackMat, 0, seatY + .038 * S, -.12 * S);
-  panel(seatW * 1.03, .028 * S, .56 * S, redMat, 0, seatY + .086 * S, -.12 * S);
-  panel(seatW * .82, .022 * S, .46 * S, redDark, 0, seatY + .1 * S, -.12 * S);
-  [-1, 1].forEach(s => {
-    cyl(.032 * S, .032 * S, .46 * S, redMat, s * seatW * .5, seatY + .1 * S, -.12 * S, Math.PI / 2);
-    panel(.03 * S, .05 * S, .46 * S, goldMat, s * seatW * .52, seatY + .085 * S, -.12 * S);
-  });
-
-  /* Rückenaufbau */
-  const backH = topY - seatY;
-  [-1, 1].forEach(s => {
-    const px = s * seatW * .62;
-    panel(.055 * S, backH, .055 * S, steelMat, px, seatY + backH / 2, -.42 * S);
-    for (let i = 0; i < 5; i++) {
-      panel(.075 * S, .012 * S, .075 * S, goldMat, px, seatY + .1 * S + i * backH * .2, -.42 * S);
-    }
-    ledStrip(px + s * .035 * S, seatY + backH * .5, -.4 * S, backH * .7);
-  });
-  panel(seatW * .74, backH * .92, .05 * S, redMat, 0, seatY + backH * .46, -.44 * S, -.04);
-  panel(seatW * .46, backH * .66, .03 * S, redDark, 0, seatY + backH * .46, -.41 * S, -.04);
-  for (let i = 0; i < 6; i++) {
-    panel(seatW * .4, .012 * S, .022 * S, darkMat, 0, seatY + backH * .24 + i * backH * .1, -.395 * S);
-  }
-  panel(seatW * 1.1, .04 * S, .2 * S, steelMat, 0, topY - .04 * S, -.4 * S);
-  panel(seatW * .8, .03 * S, .14 * S, goldMat, 0, topY - .02 * S, -.4 * S);
-
-  /* Kopfstütze */
-  panel(seatW * .5, .05 * S, .06 * S, blackMat, 0, headY + .16 * S, -.3 * S);
-  [-1, 1].forEach(s => {
-    cyl(.035 * S, .035 * S, .1 * S, rubberMat, s * seatW * .16, headY + .16 * S, -.24 * S, Math.PI / 2);
-    rod(new THREE.Vector3(s * seatW * .16, headY + .16 * S, -.3 * S),
-        new THREE.Vector3(s * seatW * .16, headY + .16 * S, -.19 * S), .008 * S, steelMat);
-  });
-
-  /* Monitorarm + Schirm */
-  const armBase = new THREE.Vector3(0, topY - .02 * S, -.4 * S);
-  const armMid = new THREE.Vector3(0, topY + .12 * S, -.34 * S);
-  const armEnd = new THREE.Vector3(0, topY + .1 * S, -.12 * S);
-  rod(armBase, armMid, .016 * S, steelMat);
-  rod(armMid, armEnd, .014 * S, steelMat);
-  cyl(.03 * S, .03 * S, .03 * S, goldMat, 0, topY + .12 * S, -.34 * S, Math.PI / 2, 0, 0, 10);
-  const housing = panel(.56 * S, .34 * S, .035 * S, blackMat, 0, topY + .04 * S, -.1 * S, .12);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.5 * S, .28 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
-  scr.position.set(0, topY + .04 * S, -.078 * S); scr.rotation.set(.12, Math.PI, 0); station.add(scr);
-  panel(.6 * S, .02 * S, .06 * S, goldMat, 0, topY + .2 * S, -.11 * S, .12);
-
-  /* Deckenleuchte */
-  panel(.5 * S, .03 * S, .05 * S, blackMat, 0, headY + .62 * S, -.06 * S);
-  panel(.36 * S, .012 * S, .035 * S, glowMat, 0, headY + .605 * S, -.06 * S);
-  rod(new THREE.Vector3(0, headY + .62 * S, -.06 * S), new THREE.Vector3(0, topY + .2 * S, -.1 * S), .012 * S, steelMat);
-
-  /* Seitentürme */
-  [-1, 1].forEach(s => {
-    const tx = s * (seatW / 2 + .34 * S);
-    panel(.2 * S, backH * .92, .24 * S, redMat, tx, seatY + backH * .46, -.16 * S);
-    panel(.22 * S, .05 * S, .26 * S, goldMat, tx, seatY + backH * .92, -.16 * S);
-    panel(.16 * S, backH * .5, .06 * S, redDark, tx - s * .02 * S, seatY + backH * .34, -.28 * S);
-    for (let i = 0; i < 4; i++) {
-      panel(.1 * S, .012 * S, .02 * S, darkMat, tx, seatY + backH * .2 + i * .07 * S, -.31 * S);
-    }
-    ledStrip(tx - s * .11 * S, seatY + backH * .5, -.16 * S, backH * .6);
-    dial(tx, seatY + backH * .72, -.03 * S, s > 0 ? -.4 : .4);
-    buttonPad(tx, seatY + backH * .55, -.03 * S, s > 0 ? -.4 : .4);
-    cyl(.045 * S, .045 * S, .04 * S, steelMat, tx, seatY + .16 * S, -.1 * S, 0, 0, Math.PI / 2, 12);
-    cable(new THREE.Vector3(tx, seatY + backH * .9, -.16 * S), new THREE.Vector3(0, topY - .05 * S, -.4 * S), .09 * S, .008 * S, rubberMat);
-  });
-
-  /* Armlehnen + Manschetten */
-  wrists.forEach((w, i) => {
-    const s = w.x > 0 ? 1 : -1;
-    const tx = s * (seatW / 2 + .34 * S);
-    const anchor = new THREE.Vector3(tx, seatY + .42 * S, -.16 * S);
-    rod(anchor, new THREE.Vector3(w.x + s * .05 * S, w.y + .04 * S, w.z), .011 * S, steelMat);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(.045 * S, .013 * S, 8, 20), redMat);
-    cuff.position.copy(w); cuff.position.y += .01 * S; cuff.rotation.x = Math.PI / 2;
-    station.add(cuff);
-    const cuff2 = new THREE.Mesh(new THREE.TorusGeometry(.045 * S, .006 * S, 8, 20), goldMat);
-    cuff2.position.copy(w); cuff2.position.y -= .02 * S; cuff2.rotation.x = Math.PI / 2;
-    station.add(cuff2);
-    panel(.14 * S, .03 * S, .1 * S, blackMat, w.x, w.y - .05 * S, w.z);
-  });
-
-  /* Beingestell + Fußstöcke */
+  /* Rückwand mit Fußdurchführungen */
+  const wallH = headY + .1 * S - y0;
+  panel(baseW * .8, wallH, .07 * S, redMat, 0, y0 + wallH / 2, backWall);
+  panel(baseW * .66, wallH * .82, .04 * S, navyMat, 0, y0 + wallH * .52, backWall - .05 * S);
+  panel(baseW * .82, .035 * S, .12 * S, goldMat, 0, y0 + wallH + .01 * S, backWall);
   ankles.forEach(a => {
-    const hip = new THREE.Vector3(a.x, seatY - .02 * S, .18 * S);
-    rod(hip, new THREE.Vector3(a.x, y0 + .12 * S, a.z), .012 * S, steelMat);
-    rod(new THREE.Vector3(a.x, y0 + .12 * S, a.z), new THREE.Vector3(a.x, y0 + .12 * S, a.z + .2 * S), .012 * S, steelMat);
-    panel(.24 * S, .2 * S, .3 * S, redMat, a.x, y0 + .12 * S, a.z + .03 * S);
-    panel(.19 * S, .14 * S, .24 * S, blackMat, a.x, y0 + .13 * S, a.z + .03 * S);
-    panel(.26 * S, .04 * S, .05 * S, goldMat, a.x, y0 + .22 * S, a.z + .14 * S);
-    panel(.05 * S, .16 * S, .06 * S, steelMat, a.x, y0 + .2 * S, a.z - .1 * S);
-    cyl(.02 * S, .02 * S, .06 * S, goldMat, a.x, y0 + .27 * S, a.z - .1 * S, 0, 0, Math.PI / 2, 8);
+    const py = a.y;
+    cyl(.075 * S, .075 * S, .09 * S, goldMat, a.x, py, backWall, Math.PI / 2);
+    cyl(.062 * S, .062 * S, .1 * S, blackMat, a.x, py, backWall - .005 * S, Math.PI / 2);
+    panel(.19 * S, .19 * S, .02 * S, navyDark, a.x, py, backWall - .06 * S);
+    [-1, 1].forEach(s => {
+      panel(.02 * S, .16 * S, .03 * S, steelMat, a.x + s * .1 * S, py, backWall - .02 * S);
+    });
   });
+  /* Zehenriemen an den Durchführungen */
+  ankles.forEach(a => {
+    panel(.11 * S, .012 * S, .06 * S, blackMat, a.x, a.y - .02 * S, a.z - .1 * S);
+    panel(.09 * S, .012 * S, .05 * S, blackMat, a.x, a.y - .06 * S, a.z - .13 * S, .3);
+  });
+
+  /* Rückwand-Aufbau + Kopfstütze */
+  panel(seatW * .7, .04 * S, .16 * S, steelMat, 0, topY, backWall - .02 * S);
+  panel(seatW * .5, .05 * S, .07 * S, blackMat, 0, headY + .1 * S, backWall + .06 * S);
+  [-1, 1].forEach(s => {
+    cyl(.03 * S, .03 * S, .09 * S, rubberMat, s * seatW * .17, headY + .1 * S, backWall + .1 * S, Math.PI / 2);
+  });
+
+  /* Ablagebrett über dem Kopf */
+  panel(baseW * .84, .05 * S, .3 * S, navyMat, 0, topY + .05 * S, backWall + .2 * S);
+  panel(baseW * .86, .012 * S, .31 * S, steelMat, 0, topY + .08 * S, backWall + .2 * S);
+  panel(baseW * .5, .014 * S, .05 * S, ledMat, 0, topY + .03 * S, backWall + .35 * S);
+  [-1, 1].forEach(s => {
+    panel(.1 * S, .03 * S, .28 * S, redMat, s * baseW * .44, topY + .06 * S, backWall + .2 * S);
+  });
+
+  /* Schuh- und Sockenrequisiten auf dem Brett */
+  [-1, 1].forEach(s => {
+    const sx = s * baseW * .3, sy = topY + .085 * S, sz = backWall + .2 * S;
+    const shoe = new THREE.Group(); shoe.position.set(sx, sy, sz); shoe.rotation.y = s * .5; station.add(shoe);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .022 * S, .24 * S), shoeDark); shoe.add(sole);
+    const up = new THREE.Mesh(new THREE.BoxGeometry(.095 * S, .055 * S, .21 * S), shoeMat); up.position.y = .03 * S; shoe.add(up);
+    const toe = new THREE.Mesh(new THREE.BoxGeometry(.09 * S, .05 * S, .07 * S), shoeMat); toe.position.set(0, .03 * S, .1 * S); shoe.add(toe);
+    const heel = new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .07 * S, .05 * S), shoeMat); heel.position.set(0, .04 * S, -.09 * S); shoe.add(heel);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .014 * S, .09 * S), shoeRed); stripe.position.set(0, .008 * S, .01 * S); shoe.add(stripe);
+    const cuff = new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .03 * S, .05 * S), shoeRed); cuff.position.set(0, .075 * S, -.08 * S); shoe.add(cuff);
+    shelfProps.shoe.push(shoe);
+
+    const sock = new THREE.Group(); sock.position.set(s * baseW * .42, topY + .05 * S, backWall + .36 * S); station.add(sock);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(.036 * S, .042 * S, .16 * S, 12), sockMat);
+    tube.position.y = -.06 * S; sock.add(tube);
+    const toeS = new THREE.Mesh(new THREE.SphereGeometry(.04 * S, 12, 10), sockMat);
+    toeS.scale.set(1, 1.4, .9); toeS.position.y = -.14 * S; sock.add(toeS);
+    shelfProps.sock.push(sock);
+  });
+
+  /* Seitenpods */
+  [-1, 1].forEach(s => {
+    const px = s * (seatW / 2 + .3 * S);
+    panel(.2 * S, wallH * .8, .3 * S, redMat, px, y0 + wallH * .4, .02 * S);
+    panel(.16 * S, wallH * .66, .02 * S, navyMat, px - s * .02 * S, y0 + wallH * .4, .17 * S);
+    vent(px, y0 + wallH * .3, .18 * S, 4, .1 * S, .05 * S);
+    panel(.04 * S, wallH * .5, .012 * S, ledMat, px - s * .1 * S, y0 + wallH * .4, .13 * S);
+    panel(.22 * S, .05 * S, .32 * S, goldMat, px, y0 + wallH * .8, .02 * S);
+    panel(.14 * S, .1 * S, .02 * S, navyDark, px, y0 + wallH * .62, .18 * S);
+    cyl(.02 * S, .02 * S, .03 * S, ledMat, px, y0 + wallH * .62, .2 * S, Math.PI / 2);
+    cable(new THREE.Vector3(px, y0 + wallH * .76, .02 * S), new THREE.Vector3(0, topY - .02 * S, backWall), .1 * S, .008 * S, rubberMat);
+  });
+
+  /* Armklammern */
+  wrists.forEach(w => {
+    const s = w.x > 0 ? 1 : -1;
+    const px = s * (seatW / 2 + .3 * S);
+    rod(new THREE.Vector3(px, w.y + .05 * S, .14 * S), new THREE.Vector3(w.x, w.y + .02 * S, w.z), .012 * S, steelMat);
+    const clamp = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .014 * S, 8, 20), steelMat);
+    clamp.position.copy(w); clamp.rotation.x = Math.PI / 2; station.add(clamp);
+    const clamp2 = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .007 * S, 8, 20), goldMat);
+    clamp2.position.copy(w); clamp2.position.y -= .025 * S; clamp2.rotation.x = Math.PI / 2; station.add(clamp2);
+    panel(.13 * S, .025 * S, .09 * S, navyDark, w.x, w.y - .055 * S, w.z);
+  });
+
+  /* Frontpult mit Bildschirm */
+  const scrZ = .3 * S;
+  panel(baseW * .52, .34 * S, .1 * S, navyMat, 0, pelvisY + .12 * S, scrZ);
+  panel(baseW * .54, .05 * S, .12 * S, goldMat, 0, pelvisY + .3 * S, scrZ);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(baseW * .44, .26 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
+  scr.position.set(0, pelvisY + .13 * S, scrZ + .052 * S); station.add(scr);
+  panel(.1 * S, .12 * S, .12 * S, redMat, 0, pelvisY + .05 * S, scrZ + .02 * S);
 
   /* Masturbator */
   if (fluidAnchor) {
     const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.055 * S, .04 * S, .24 * S, 18), blackMat);
-    dev.position.set(hp.x, hp.y - .06 * S, hp.z + .21 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.055 * S, .012 * S, 8, 20), redMat);
-    rim.position.set(hp.x, hp.y - .06 * S, hp.z + .33 * S); rim.rotation.x = Math.PI / 2; station.add(rim);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.032 * S, 14, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .5 }));
-    tip.position.set(hp.x, hp.y - .06 * S, hp.z + .33 * S); station.add(tip);
-    rod(new THREE.Vector3(hp.x, seatY + .02 * S, hp.z + .1 * S), new THREE.Vector3(hp.x, hp.y - .06 * S, hp.z + .2 * S), .01 * S, steelMat);
+    const dz = hp.z + .17 * S;
+    rod(new THREE.Vector3(hp.x, hp.y - .12 * S, hp.z + .05 * S), new THREE.Vector3(hp.x, hp.y - .11 * S, dz), .012 * S, steelMat);
+    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.062 * S, .05 * S, .26 * S, 20), navyMat);
+    dev.position.set(hp.x, hp.y - .1 * S, dz + .08 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.062 * S, .013 * S, 8, 22), goldMat);
+    rim.position.set(hp.x, hp.y - .1 * S, dz + .21 * S); rim.rotation.x = Math.PI / 2; station.add(rim);
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.048 * S, .048 * S, .03 * S, 18), rubberMat);
+    mouth.position.set(hp.x, hp.y - .1 * S, dz + .21 * S); mouth.rotation.x = Math.PI / 2; station.add(mouth);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.034 * S, 14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .45 }));
+    tip.position.set(hp.x, hp.y - .1 * S, dz + .23 * S); station.add(tip);
+    panel(.06 * S, .02 * S, .03 * S, ledMat, hp.x + .07 * S, hp.y - .1 * S, dz + .06 * S);
   }
 
   ring.scale.setScalar(Math.max(1, baseW / 1.4));
 }
 
-/* ---------- Komano ---------- */
+/* ---------- Komano (prozedural) ---------- */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function mk(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, parent) {
@@ -856,15 +843,15 @@ function buildKomano() {
   figRoot = new THREE.Group();
   figRoot.name = 'Komano';
 
-  /* Messpunkte */
+  /* Messpunkte: Oberschenkel vor, Unterschenkel zurück, Füße hinten */
   fluidAnchor = joint('hips', 0, 0, 0);
   bones.spine = joint('spine', 0, .13, .01);
   rBones.chest.push(joint('chest', 0, .29, .005));
   joint('neck', 0, .35, .01);
   rBones.head = joint('head', 0, .52, .012); bones.head = rBones.head;
   const hipsL = V3(-.085, -.01, .02), hipsR = V3(.085, -.01, .02);
-  const kneeL = V3(-.098, -.075, .40), kneeR = V3(.098, -.075, .40);
-  const ankL = V3(-.098, -.46, .42), ankR = V3(.098, -.46, .42);
+  const kneeL = V3(-.1, .035, .34), kneeR = V3(.1, .035, .34);
+  const ankL = V3(-.1, -.33, -.02), ankR = V3(.1, -.33, -.02);
   const shL = V3(-.14, .325, 0), shR = V3(.14, .325, 0);
   const elL = V3(-.185, .1, -.01), elR = V3(.185, .1, -.01);
   const wrL = V3(-.2, -.155, .012), wrR = V3(.2, -.155, .012);
@@ -881,11 +868,8 @@ function buildKomano() {
   ball(V3(0, .3, .004), .122, skinMat, 1.2, .95, .78);
   ball(V3(0, .335, 0), .135, skinMat, 1.22, .52, .74);
   tube(V3(0, .33, .008), V3(0, .45, .012), .042, .038, skinMat);
-  [-1, 1].forEach(s => {
-    ball(V3(s * .062, .215, .07), .038, skinDeep, 1, .8, .55);
-    mk(new THREE.TorusGeometry(.012, .003, 6, 12), skinDeep, 0, .178, .092, Math.PI / 2);
-  });
-  ball(V3(0, .34, .01), .06, skinMat, 1.6, .5, .9);
+  [-1, 1].forEach(s => ball(V3(s * .062, .215, .07), .038, skinDeep, 1, .8, .55));
+  mk(new THREE.TorusGeometry(.012, .003, 6, 12), skinDeep, 0, .178, .092, Math.PI / 2);
 
   /* Arme */
   [[shL, elL, wrL, -1], [shR, elR, wrR, 1]].forEach(([sh, el, wr, s]) => {
@@ -900,7 +884,6 @@ function buildKomano() {
       mk(new THREE.CapsuleGeometry(.0072, .042, 3, 6), skinMat,
         s * (.192 + i * .0075), -.243 - Math.abs(i - 1.5) * .0035, .03, .12, 0, s * .05);
     }
-    mk(new THREE.CapsuleGeometry(.008, .032, 3, 6), skinMat, s * .226, -.198, .04, .2, 0, -s * .5);
   });
 
   /* Beine */
@@ -910,8 +893,12 @@ function buildKomano() {
     ball(kn, .057, skinMat);
     tube(kn, an, .054, .034, skinMat);
     ball(an, .03, skinMat, 1, .95, 1);
-    const foot = ball(V3(an.x, -.487, .455), .036, skinMat, .95, .7, 1.25);
-    foot.rotation.x = .06;
+    const foot = ball(V3(an.x, an.y - .012, an.z - .045), .034, skinMat, .95, .75, 1.3);
+    foot.rotation.x = -.08;
+    for (let i = 0; i < 5; i++) {
+      const t = ball(V3(an.x + (i - 2) * .0115, an.y - .018, an.z - .085 - (2 - Math.abs(i - 2)) * .004), .0095, skinDeep, 1, .9, 1.5);
+      t.rotation.x = -.1;
+    }
   });
 
   /* Kopf */
@@ -926,55 +913,48 @@ function buildKomano() {
     ball(V3(s * .048, .004, .038), .032, skinDeep, .85, 1.15, .95, H);
     ball(V3(s * .077, .002, .004), .018, skinMat, .5, 1.3, .9, H);
   });
-
   [-1, 1].forEach(s => {
     mk(new THREE.SphereGeometry(.019, 12, 10), eyeDark, s * .034, .008, .072, 0, 0, 0, 1, 1.25, .42, H);
     mk(new THREE.SphereGeometry(.013, 12, 10), eyeIris, s * .034, .007, .077, 0, 0, 0, 1, 1.25, .42, H);
     mk(new THREE.SphereGeometry(.0062, 8, 8), eyeDark, s * .034, .007, .081, 0, 0, 0, 1, 1.2, .4, H);
     mk(new THREE.SphereGeometry(.0045, 6, 6), eyeGlow, s * .039, .015, .083, 0, 0, 0, 1, 1, .5, H);
-    mk(new THREE.BoxGeometry(.019, .005, .005), hairDark, s * .034, .023, .074, 0, 0, s * .22, 1, 1, 1, H);
     mk(new THREE.BoxGeometry(.04, .0075, .006), hairDark, s * .036, .038, .072, 0, 0, s * .2, 1, 1, 1, H);
-    mk(new THREE.BoxGeometry(.022, .004, .004), hairDark, s * .034, -.014, .077, 0, 0, -s * .12, 1, 1, 1, H);
   });
   mk(new THREE.ConeGeometry(.0085, .019, 4), skinDeep, 0, -.014, .085, Math.PI / 2, 0, 0, 1, 1, .8, H);
   mk(new THREE.BoxGeometry(.02, .0055, .004), tipMat, 0, -.045, .079, 0, 0, 0, 1, 1, 1, H);
 
-  /* Haare */
-  const cap = mk(new THREE.SphereGeometry(.092, 20, 14, 0, Math.PI * 2, 0, Math.PI * .58), hairMat,
+  /* Haare (blau mit heller Strähne) */
+  mk(new THREE.SphereGeometry(.092, 20, 14, 0, Math.PI * 2, 0, Math.PI * .58), hairMat,
     0, .006, -.008, -.05, 0, 0, 1.02, 1.06, 1.03, H);
   ball(V3(0, -.028, -.028), .086, hairDeep, .98, .95, 1.02, H);
-  ball(V3(0, -.058, -.03), .05, hairDark, 1.5, .8, .9, H);
-
+  ball(V3(0, -.058, -.03), .05, hairDeep, 1.5, .8, .9, H);
   for (let i = 0; i < 11; i++) {
     const a = (i / 11) * Math.PI * 2 + .24;
     const sx = Math.cos(a), sz = Math.sin(a);
     const n = Math.sin(i * 12.9898) * .5 + .5;
-    const mat = i % 4 === 0 ? hairDark : i % 3 === 0 ? hairDeep : hairMat;
-    spike(sx * .078, .052 + Math.abs(sz) * .012, sz * .072,
-      .085 + n * .07, .026, mat, sz * .62 - .2, 0, -sx * .5, H);
+    const mat = i % 4 === 0 ? hairDeep : hairMat;
+    spike(sx * .078, .052 + Math.abs(sz) * .012, sz * .072, .085 + n * .07, .026, mat, sz * .62 - .2, 0, -sx * .5, H);
   }
   [-1, 1].forEach(s => {
     spike(s * .046, .028, .062, .11, .024, hairMat, 2.3, 0, s * .2, H);
-    spike(s * .028, .04, .07, .1, .021, hairDeep, 2.5, 0, s * .1, H);
-    spike(s * .068, .01, .05, .075, .019, hairDark, 2.7, 0, s * .28, H);
+    spike(s * .028, .04, .07, .1, .021, hairMat, 2.5, 0, s * .1, H);
     spike(s * .082, -.02, .026, .12, .017, hairMat, 2.95, 0, s * .12, H);
     spike(s * .088, -.05, .006, .105, .015, hairDeep, 3.05, 0, s * .1, H);
-    spike(s * .07, -.06, -.03, .09, .016, hairDark, 3.1, 0, s * .2, H);
   });
+  spike(0, .05, .075, .11, .02, hairLight, 2.45, 0, 0, H);
+  spike(0, .062, .06, .12, .017, hairLight, 2.2, 0, 0, H);
 
   /* Wolfsohren */
   [-1, 1].forEach(s => {
-    spike(s * .048, .082, -.004, .115, .028, hairDeep, -.18, 0, -s * .32, H);
-    spike(s * .049, .078, .008, .078, .015, tipMat, -.18, 0, -s * .32, H);
-    for (let i = 0; i < 3; i++) {
-      spike(s * .048 + (i - 1) * .008, .075, .014, .03, .005, tailTip, -.4, 0, -s * .32, H);
-    }
+    spike(s * .048, .082, -.004, .125, .03, hairDeep, -.18, 0, -s * .3, H);
+    spike(s * .049, .078, .01, .085, .017, tipMat, -.18, 0, -s * .3, H);
+    for (let i = 0; i < 3; i++) spike(s * .048 + (i - 1) * .009, .075, .016, .032, .005, tailTip, -.4, 0, -s * .3, H);
   });
 
-  /* Choker + Glocke */
-  mk(new THREE.TorusGeometry(.046, .0075, 6, 18), blackMat, 0, -.076, 0, Math.PI / 2, 0, 0, 1, 1, .84, H);
-  mk(new THREE.SphereGeometry(.0105, 10, 8), goldBit, 0, -.084, .042, 0, 0, 0, 1, 1, 1, H);
-  mk(new THREE.BoxGeometry(.012, .012, .006), blackMat, 0, -.076, .045);
+  /* Halbmaske + Halsband */
+  mk(new THREE.SphereGeometry(.062, 18, 12, 0, Math.PI * 2, Math.PI * .42, Math.PI * .3), shirtMat, 0, -.03, .026, 0, 0, 0, 1.05, 1, .95, H);
+  mk(new THREE.TorusGeometry(.052, .012, 8, 20), goldBit, 0, -.086, 0, Math.PI / 2, 0, 0, 1, 1, .9, H);
+  mk(new THREE.BoxGeometry(.03, .016, .012), navyDark, 0, -.086, .05);
 
   /* Schwanz */
   tailGrp = new THREE.Group();
@@ -1006,39 +986,37 @@ function buildKomano() {
     tube(hip, kn, .082, .064, pantsMat, dress.bottom);
     ball(kn, .066, pantsDark);
     tube(kn, an, .064, .042, pantsMat, dress.bottom);
-    const pk = mk(new THREE.BoxGeometry(.022, .085, .075), pantsDark, s * .162, -.05, .19, 0, 0, s * .08);
-    dress.bottom.push(pk);
+    dress.bottom.push(mk(new THREE.BoxGeometry(.022, .085, .075), pantsDark, s * .162, -.05, .19, 0, 0, s * .08));
     dress.bottom.push(mk(new THREE.BoxGeometry(.026, .018, .08), pantsMat, s * .164, -.006, .19, 0, 0, s * .08));
-    dress.bottom.push(mk(new THREE.BoxGeometry(.024, .05, .05), pantsDark, s * .1, -.14, .3, .4, 0, s * .1));
-    dress.bottom.push(mk(new THREE.TorusGeometry(.046, .01, 6, 16), pantsDark, an.x, an.y - .012, an.z, Math.PI / 2, 0, 0, 1, 1, 1));
+    dress.bottom.push(mk(new THREE.BoxGeometry(.09, .026, .07), navyDark, s * .1, .02, .2, 0, 0, 0));
+    dress.bottom.push(mk(new THREE.TorusGeometry(.046, .01, 6, 16), pantsDark, an.x, an.y + .015, an.z, Math.PI / 2));
   });
 
   /* Socken */
   [ankL, ankR].forEach(p => {
-    tube(V3(p.x, p.y - .002, p.z), V3(p.x, p.y + .095, p.z - .004), .044, .044, sockMat, dress.socks);
+    tube(V3(p.x, p.y, p.z), V3(p.x, p.y + .1, p.z + .004), .044, .044, sockMat, dress.socks);
+    ball(V3(p.x, p.y - .012, p.z - .05), .036, sockMat, .95, .8, 1.35, dress.socks[dress.socks.length - 1] ? null : null);
   });
 
   /* Sneaker */
   [ankL, ankR].forEach(p => {
-    const x = p.x, y = -.492, z = .462;
-    dress.shoes.push(mk(new THREE.BoxGeometry(.082, .022, .225), shoeDark, x, y - .032, z));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.08, .05, .2), shoeMat, x, y - .004, z));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.075, .046, .06), shoeMat, x, y + .002, z + .088));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.082, .07, .046), shoeMat, x, y + .012, z - .09));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.084, .014, .085), shoeRed, x, y - .014, z + .012));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.084, .026, .05), shoeRed, x, y + .042, z - .07));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.042, .038, .02), shoeMat, x, y + .032, z - .045, -.16, 0, 0));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.086, .012, .04), shoeDark, x, y + .026, z - .015));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.086, .012, .04), shoeDark, x, y + .044, z + .015));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.086, .01, .03), shoeDark, x, y + .058, z + .045));
+    const x = p.x, y = p.y, z = p.z - .02;
+    dress.shoes.push(mk(new THREE.BoxGeometry(.082, .022, .225), shoeDark, x, y - .028, z));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.08, .05, .2), shoeMat, x, y, z));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.075, .046, .06), shoeMat, x, y + .006, z - .088));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.082, .07, .046), shoeMat, x, y + .018, z + .09));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.084, .014, .085), shoeRed, x, y - .01, z - .012));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.084, .026, .05), shoeRed, x, y + .048, z + .07));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.042, .038, .02), shoeMat, x, y + .038, z + .045, .16, 0, 0));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.086, .012, .04), shoeDark, x, y + .032, z + .015));
+    dress.shoes.push(mk(new THREE.BoxGeometry(.086, .012, .04), shoeDark, x, y + .05, z - .015));
   });
 
-  /* Shirt (Crop) */
+  /* Shirt mit freiem Bauch */
   const shirt = mk(new THREE.CylinderGeometry(.128, .126, .2, 20, 1, true), shirtMat, 0, .245, .008, 0, 0, 0, 1.16, 1, .86);
   dress.top.push(shirt);
   dress.top.push(mk(new THREE.TorusGeometry(.128, .008, 6, 22), shirtMat, 0, .345, .008, Math.PI / 2, 0, 0, 1.16, 1, .86));
   dress.top.push(mk(new THREE.TorusGeometry(.126, .007, 6, 22), shirtMat, 0, .146, .008, Math.PI / 2, 0, 0, 1.16, 1, .86));
-  dress.top.push(mk(new THREE.BoxGeometry(.05, .02, .006), shirtMat, 0, .24, .118, 0, 0, 0));
 
   /* Jacke */
   const jacket = mk(new THREE.CylinderGeometry(.152, .16, .36, 24, 1, true, .62, Math.PI * 2 - 1.24), jacketMat,
@@ -1047,76 +1025,86 @@ function buildKomano() {
   dress.top.push(mk(new THREE.TorusGeometry(.158, .012, 6, 26), jacketTrim, 0, .06, .004, Math.PI / 2, 0, 0, 1, 1, .82));
   dress.top.push(mk(new THREE.CylinderGeometry(.155, .162, .05, 24, 1, true, .62, Math.PI * 2 - 1.24), jacketLite,
     0, .37, .004, 0, 0, 0, 1, 1, .82));
-  /* Stehkragen */
   [-1, 1].forEach(s => {
     dress.top.push(mk(new THREE.BoxGeometry(.016, .075, .09), jacketMat, s * .086, .398, .028, 0, s * .3, s * .12));
     dress.top.push(mk(new THREE.BoxGeometry(.014, .075, .085), jacketTrim, s * .093, .398, .03, 0, s * .3, s * .12));
-    dress.top.push(mk(new THREE.BoxGeometry(.09, .012, .08), jacketMat, s * .05, .402, -.045, 0, s * .2, 0));
-  });
-  /* Revers */
-  [-1, 1].forEach(s => {
     dress.top.push(mk(new THREE.BoxGeometry(.05, .2, .012), jacketLite, s * .072, .29, .098, 0, -s * .35, s * .18));
     dress.top.push(mk(new THREE.BoxGeometry(.012, .2, .014), jacketTrim, s * .05, .29, .1, 0, -s * .35, s * .18));
   });
-  /* Knöpfe */
-  for (let i = 0; i < 3; i++) {
-    dress.top.push(mk(new THREE.SphereGeometry(.0075, 8, 8), steelMat, .062, .2 + i * .052, .115));
-  }
-  /* Schulterstacheln */
-  [-1, 1].forEach(s => {
-    for (let i = 0; i < 3; i++) {
-      dress.top.push(spike(s * (.1 + i * .028), .362 - i * .008, -.012, .038, .011, steelMat, 0, 0, -s * 1.1));
-    }
-    dress.top.push(mk(new THREE.BoxGeometry(.05, .04, .085), jacketLite, s * .13, .34, 0, 0, 0, s * .08));
-  });
+  for (let i = 0; i < 3; i++) dress.top.push(mk(new THREE.SphereGeometry(.0075, 8, 8), steelMat, .062, .2 + i * .052, .115));
 
-  /* Ärmel + Wickel + Handschuhe */
+  /* Ärmel + Handschuhe */
   [[shL, elL, wrL, -1], [shR, elR, wrR, 1]].forEach(([sh, el, wr, s]) => {
     ball(sh, .056, jacketMat, 1, 1, .95);
     tube(sh, el, .052, .043, jacketMat, dress.top);
-    tube(el, wr, .041, .034, wrapMat, dress.top);
-    for (let i = 0; i < 4; i++) {
-      const f = .12 + i * .22;
-      const p = new THREE.Vector3().lerpVectors(el, wr, f);
-      dress.top.push(mk(new THREE.TorusGeometry(.038 - i * .002, .0045, 6, 14), wrapMat, p.x, p.y, p.z,
-        Math.PI / 2, 0, Math.atan2(wr.x - el.x, wr.y - el.y)));
-    }
+    tube(el, wr, .041, .034, jacketMat, dress.top);
+    dress.top.push(mk(new THREE.BoxGeometry(.05, .09, .012), jacketLite, el.x, el.y, el.z + .045, 0, 0, s * .1));
     dress.top.push(mk(new THREE.TorusGeometry(.034, .007, 6, 14), jacketTrim, wr.x, wr.y - .005, wr.z, Math.PI / 2));
     dress.top.push(mk(new THREE.SphereGeometry(.033, 12, 10), gloveMat, s * .203, -.198, .025, 0, 0, 0, 1, 1.3, .75));
     for (let i = 0; i < 4; i++) {
       dress.top.push(mk(new THREE.CapsuleGeometry(.0072, .034, 3, 6), gloveMat,
         s * (.192 + i * .0075), -.238 - Math.abs(i - 1.5) * .003, .03, .12, 0, s * .05));
     }
-    dress.top.push(mk(new THREE.TorusGeometry(.036, .008, 6, 16), steelMat, wr.x, wr.y + .008, wr.z, Math.PI / 2));
   });
-
-  /* Schwert auf dem Rücken */
-  const sw = new THREE.Group();
-  sw.position.set(.04, .2, -.15);
-  sw.rotation.set(.08, 0, .62);
-  figRoot.add(sw);
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(.062, .58, .016), bladeMat); sw.add(blade);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(.012, .58, .02), steelMat); edge.position.x = .03; sw.add(edge);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(.11, .026, .028), goldMat); guard.position.y = -.29; sw.add(guard);
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .14, 10), gloveMat); grip.position.y = -.375; sw.add(grip);
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(.017, 8, 8), goldMat); pommel.position.y = -.45; sw.add(pommel);
-  for (let i = 0; i < 5; i++) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(.006, .05, .006), jacketTrim);
-    t.position.set((i - 2) * .007, -.5 - Math.abs(i - 2) * .012, 0); t.rotation.z = (i - 2) * .12; sw.add(t);
-  }
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(.14, .012, 6, 20), jacketTrim);
-  strap.rotation.set(Math.PI / 2, 0, .62); strap.position.set(0, .27, -.06); figRoot.add(strap);
 
   return figRoot;
 }
 
-function finish(m) {
+/* ---------- GLB-Pose ---------- */
+function rotateWorld(bone, axis, angle) {
+  const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+  const pq = new THREE.Quaternion();
+  bone.parent.getWorldQuaternion(pq);
+  bone.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
+  bone.updateMatrixWorld(true);
+}
+function poseSeated() {
+  const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+  rBones.thigh.forEach(b => rotateWorld(b, X, -1.45));
+  rBones.calf.forEach(b => rotateWorld(b, X, 1.78));
+  const p = new THREE.Vector3();
+  rBones.upperArm.forEach(b => {
+    b.getWorldPosition(p);
+    rotateWorld(b, Z, p.x > 0 ? -1.2 : 1.2);
+  });
+  model.updateMatrixWorld(true);
+}
+
+function registerBones(m) {
+  m.traverse(c => {
+    if (c.isMesh) { c.frustumCulled = false; const s = classify(c.name); if (s) outfit[s].push(c); }
+    if (!c.isBone) return;
+    const n = c.name.toLowerCase();
+    if (n.includes('upleg') || n.includes('thigh')) rBones.thigh.push(c);
+    if ((n.includes('leg') && !n.includes('upleg')) || n.includes('calf') || n.includes('shin')) rBones.calf.push(c);
+    if (n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('lower'))) rBones.upperArm.push(c);
+    if (n.includes('head') && !bones.head) bones.head = c;
+    if ((n.includes('spine') || n.includes('chest')) && !bones.spine) bones.spine = c;
+    if (n.includes('jaw') || n.includes('chin')) bones.jaw = c;
+    if (n.includes('hand') || n.includes('wrist')) rBones.wrist.push(c);
+    if (n.includes('foot') || n.includes('ankle')) rBones.ankle.push(c);
+    if (n.includes('chest')) rBones.chest.push(c);
+    if (n.includes('head')) rBones.head = c;
+    if (n.includes('pelvis') || n.includes('hips')) { if (!fluidAnchor) fluidAnchor = c; }
+  });
+}
+
+function finish(m, isGlb) {
   model = m;
+  model.rotation.y = 0;
   model.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(model);
   const size = bb.getSize(new THREE.Vector3());
   model.scale.setScalar(2.2 / (Math.max(size.x, size.y, size.z) || 1));
   model.updateMatrixWorld(true);
+
+  if (isGlb) {
+    registerBones(model);
+    if (!bones.head || !fluidAnchor || rBones.thigh.length < 2) {
+      model.traverse(c => { if (c.isMesh && c.material && c.material.color) c.material.color.multiplyScalar(1); });
+      poseSeated();
+    } else poseSeated();
+  }
   fit();
   group.add(model);
   placeZones();
@@ -1273,11 +1261,11 @@ loop();
 /* ---------- Kameras ---------- */
 const CAMS = {
   wide: [[0, .05, 2.6], [0, -.5, 0]], front: [[0, .05, 2.0], [0, -.5, 0]],
-  side: [[2.1, .05, .15], [0, -.5, 0]], rear: [[0, -.1, -2.2], [0, -.2, 0]],
-  face: [[0, 0, .9], [0, -.02, 0]], belly: [[0, -.45, 1.05], [0, -.45, 0]],
-  pants: [[0, -.7, 1.05], [0, -.7, 0]], feet: [[0, -.9, 1.15], [0, -.9, .35]],
-  shoes: [[0, -.95, .95], [0, -.95, .4]], toes: [[0, -.93, .78], [0, -.93, .5]],
-  top: [[0, 1.9, .8], [0, -.5, .15]]
+  side: [[2.1, .05, .15], [0, -.5, 0]], rear: [[0, -.1, -2.2], [0, -.3, 0]],
+  face: [[0, .02, .9], [0, -.02, 0]], belly: [[0, -.42, .95], [0, -.45, 0]],
+  masturbator: [[.32, -.6, .78], [0, -.62, .1]], pants: [[0, -.62, 1.0], [0, -.62, 0]],
+  feet: [[0, -.9, -1.15], [0, -.9, -.35]], shoes: [[0, -.95, -.95], [0, -.95, -.4]],
+  toes: [[0, -.93, -.78], [0, -.93, -.5]], top: [[0, 1.9, .8], [0, -.5, .15]]
 };
 function goto(name) {
   const [p, g] = CAMS[name];
@@ -1291,14 +1279,24 @@ function boot() {
 }
 
 /* ---------- Aufbau ---------- */
-$('title06').textContent = 'Baue Komano …';
-$('size06').textContent = 'Prozedural · HD';
-$('download06').style.width = '60%';
-setTimeout(() => {
-  $('download06').style.width = '100%';
-  $('amount06').textContent = '100%';
-  finish(buildKomano());
-}, 260);
+$('title06').textContent = 'Lade Komano …';
+$('size06').textContent = 'komano.glb · HD';
+$('download06').style.width = '25%';
+
+new GLTFLoader().load(
+  MODEL,
+  g => {
+    $('download06').style.width = '100%';
+    $('amount06').textContent = '100%';
+    finish(g.scene, true);
+  },
+  e => { if (e.total) $('download06').style.width = Math.round(e.loaded / e.total * 90) + '%'; },
+  () => {
+    $('title06').textContent = 'komano.glb fehlt – Ersatzfigur wird gebaut';
+    $('size06').textContent = 'Prozedural';
+    setTimeout(() => finish(buildKomano(), false), 500);
+  }
+);
 
 /* ---------- UI ---------- */
 document.querySelectorAll('#views button').forEach(b => {
@@ -1366,11 +1364,13 @@ function setFoot(mode) {
   outfit.socks.forEach(m => m.visible = mode !== 'off');
   dress.shoes.forEach(m => m.visible = mode === 'on');
   dress.socks.forEach(m => m.visible = mode !== 'off');
+  shelfProps.shoe.forEach(m => m.visible = mode !== 'on');
+  shelfProps.sock.forEach(m => m.visible = mode === 'off');
   document.querySelectorAll('[data-foot]').forEach(b => b.setAttribute('aria-pressed', b.dataset.foot === mode));
   $('back').disabled = mode === 'on';
   $('back').querySelector('small').textContent = mode === 'on' ? 'Erst Schuhe aus' : '';
   $('wearStep').textContent = mode === 'on' ? 'Schuhe an · Riemen geschlossen'
-    : mode === 'socks' ? 'Socken an · Riemen geschlossen' : 'Barfuß · Riemen offen';
+    : mode === 'socks' ? 'Socken an · Riemen geschlossen' : 'Socken liegen oben auf dem Brett';
   document.querySelectorAll('#soleTools button').forEach(b => { if (b.dataset.sole !== 'hand') b.disabled = mode === 'on'; });
 }
 document.querySelectorAll('[data-foot]').forEach(b => { b.onclick = () => setFoot(b.dataset.foot); });
