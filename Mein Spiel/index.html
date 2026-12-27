@@ -373,7 +373,6 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/* Modell und Grundmaß. TORSO = Becken bis Kopf, alles andere leitet sich davon ab. */
 const MODEL = 'https://threejs.org/examples/models/gltf/Xbot.glb';
 const TORSO = 0.55;
 
@@ -506,7 +505,7 @@ function screenTex() {
 
 /* ---------- Figur ---------- */
 const group = new THREE.Group(); scene.add(group);
-let model = null, figK = 1, pelvisY = -.55, feetY = -.95, shoulderW = .3, figW = .4, figD = .4;
+let model = null, figK = 1, pelvisY = -.55, feetY = -.95, hipW = .2, figD = .3;
 const bones = { head: null, spine: null, ears: [], jaw: null };
 const baseRot = new Map();
 const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [] };
@@ -537,7 +536,10 @@ function classify(n) {
   if (/(hat|cap|glass|earring|collar|tie|belt)/.test(n)) return 'accessories';
   return null;
 }
-function setSlot(s, on) { outfit[s].forEach(m => { m.visible = on; }); }
+function setSlot(s, on) {
+  outfit[s].forEach(m => { m.visible = on; });
+  (dress[s] || []).forEach(m => { m.visible = on; });
+}
 
 function rotateWorld(bone, axis, angle) {
   const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
@@ -560,11 +562,12 @@ function poseSeated() {
 }
 
 function measure() {
-  const head = new THREE.Vector3(), pelvis = new THREE.Vector3(), sh = new THREE.Vector3();
+  const head = new THREE.Vector3(), pelvis = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   if (bones.head) bones.head.getWorldPosition(head);
   if (fluidAnchor) fluidAnchor.getWorldPosition(pelvis);
-  if (rBones.upperArm[0]) rBones.upperArm[0].getWorldPosition(sh);
-  return { head, pelvis, shoulderX: Math.abs(sh.x) };
+  if (rBones.thigh[0]) rBones.thigh[0].getWorldPosition(a);
+  if (rBones.thigh[1]) rBones.thigh[1].getWorldPosition(b);
+  return { head, pelvis, hipX: Math.abs(a.x - b.x) || .2 };
 }
 
 function fit() {
@@ -592,9 +595,8 @@ function fit() {
   model.updateMatrixWorld(true);
 
   pelvisY = -TORSO;
-  shoulderW = Math.max(.26, m.shoulderX * 2 * figK);
+  hipW = Math.max(.18, m.hipX * figK);
   const nb = new THREE.Box3().setFromObject(model);
-  figW = Math.max(.3, nb.max.x - nb.min.x);
   figD = Math.max(.3, nb.max.z - nb.min.z);
   const low = Math.min(...rBones.ankle.slice(0, 2).map(b => {
     const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
@@ -626,68 +628,205 @@ function buildStation() {
   while (station.children.length) station.remove(station.children[0]);
   const S = TORSO;
   const y0 = feetY;
-  const seatY = pelvisY - .09 * S;
+  const seatY = pelvisY - .07 * S;
   const headY = pelvisY + TORSO;
-  const seatW = figW * .82;
+  const seatW = hipW * 1.6;
 
   const tmp = new THREE.Vector3();
   const ankles = rBones.ankle.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
   const az = ankles.length ? Math.max(...ankles.map(a => a.z)) : .4 * S;
-  const baseFront = az + .24 * S, baseBack = -.52 * S;
+  const baseFront = az + .22 * S, baseBack = -.5 * S;
   const baseD = baseFront - baseBack, baseZ = (baseFront + baseBack) / 2;
-  const baseW = figW * 1.9;
+  const baseW = seatW * 1.55;
 
   box(baseW, .1 * S, baseD, darkMat, 0, y0 + .05 * S, baseZ);
   box(baseW, .02 * S, baseD, goldMat, 0, y0 + .105 * S, baseZ);
 
-  box(.72 * S, (seatY - y0 - .1 * S), .56 * S, redMat, 0, (y0 + .1 * S + seatY) / 2, -.1 * S);
-  box(.56 * S, (seatY - y0 - .1 * S) * .75, .05 * S, darkMat, 0, (y0 + .1 * S + seatY) / 2, .19 * S);
+  box(seatW * .78, (seatY - y0 - .1 * S), .6 * S, redMat, 0, (y0 + .1 * S + seatY) / 2, -.12 * S);
+  box(seatW * .6, (seatY - y0 - .1 * S) * .75, .05 * S, darkMat, 0, (y0 + .1 * S + seatY) / 2, .17 * S);
 
-  box(seatW, .09 * S, .52 * S, blackMat, 0, seatY + .045 * S, -.1 * S);
-  box(seatW * 1.03, .035 * S, .54 * S, redMat, 0, seatY + .1 * S, -.1 * S);
+  box(seatW, .08 * S, .55 * S, blackMat, 0, seatY + .04 * S, -.12 * S);
+  box(seatW * 1.04, .03 * S, .57 * S, redMat, 0, seatY + .09 * S, -.12 * S);
 
-  const backH = (headY + .2 * S) - seatY;
-  box(seatW * .95, backH, .09 * S, redMat, 0, seatY + backH / 2, -.4 * S, -.05);
-  box(seatW * .6, backH * .7, .04 * S, darkMat, 0, seatY + backH / 2, -.35 * S, -.05);
-  box(seatW * 1.25, .06 * S, .38 * S, darkMat, 0, headY + .45 * S, -.26 * S);
+  const backH = (headY + .18 * S) - seatY;
+  box(seatW * .98, backH, .08 * S, redMat, 0, seatY + backH / 2, -.42 * S, -.05);
+  box(seatW * .62, backH * .68, .04 * S, darkMat, 0, seatY + backH / 2, -.37 * S, -.05);
+  box(seatW * 1.3, .05 * S, .36 * S, darkMat, 0, headY + .4 * S, -.28 * S);
 
   [-1, 1].forEach(s => {
-    const ax = s * (seatW / 2 + .04 * S);
-    box(.05 * S, .045 * S, .46 * S, goldMat, ax, seatY + .2 * S, -.08 * S);
-    box(.04 * S, .16 * S, .04 * S, darkMat, ax, seatY + .12 * S, .12 * S);
+    const ax = s * (seatW / 2 + .05 * S);
+    box(.05 * S, .04 * S, .48 * S, goldMat, ax, seatY + .19 * S, -.1 * S);
+    box(.04 * S, .15 * S, .04 * S, darkMat, ax, seatY + .11 * S, .1 * S);
   });
 
   [-1, 1].forEach(s => {
-    const tx = s * (seatW / 2 + .28 * S);
-    box(.18 * S, backH * .95, .22 * S, redMat, tx, seatY + backH * .47, -.16 * S);
-    box(.03 * S, backH * .6, .1 * S, darkMat, tx - s * .1 * S, seatY + backH * .47, -.16 * S);
-    box(.22 * S, .06 * S, .24 * S, goldMat, tx, seatY + backH * .95, -.16 * S);
+    const tx = s * (seatW / 2 + .3 * S);
+    box(.16 * S, backH * .95, .22 * S, redMat, tx, seatY + backH * .47, -.18 * S);
+    box(.03 * S, backH * .6, .1 * S, darkMat, tx - s * .09 * S, seatY + backH * .47, -.18 * S);
+    box(.2 * S, .05 * S, .24 * S, goldMat, tx, seatY + backH * .95, -.18 * S);
   });
 
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.72 * S, .36 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
-  scr.position.set(0, seatY + backH * .72, -.46 * S); scr.rotation.set(.05, Math.PI, 0); station.add(scr);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.7 * S, .35 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
+  scr.position.set(0, seatY + backH * .72, -.47 * S); scr.rotation.set(.05, Math.PI, 0); station.add(scr);
 
   ankles.forEach(a => {
-    box(.24 * S, .24 * S, .32 * S, redMat, a.x, y0 + .12 * S, a.z + .02 * S);
-    box(.18 * S, .16 * S, .26 * S, blackMat, a.x, y0 + .13 * S, a.z + .02 * S);
-    box(.24 * S, .04 * S, .05 * S, goldMat, a.x, y0 + .24 * S, a.z + .15 * S);
+    box(.2 * S, .22 * S, .3 * S, redMat, a.x, y0 + .11 * S, a.z + .02 * S);
+    box(.15 * S, .15 * S, .24 * S, blackMat, a.x, y0 + .12 * S, a.z + .02 * S);
+    box(.2 * S, .04 * S, .05 * S, goldMat, a.x, y0 + .22 * S, a.z + .14 * S);
   });
 
   rBones.wrist.slice(0, 2).forEach((w, i) => {
     const wp = new THREE.Vector3(); w.getWorldPosition(wp);
-    rod(new THREE.Vector3((i ? -1 : 1) * (seatW / 2 + .28 * S), seatY + .5 * S, -.16 * S), wp, .009 * S, darkMat);
+    rod(new THREE.Vector3((i ? -1 : 1) * (seatW / 2 + .3 * S), seatY + .48 * S, -.18 * S), wp, .008 * S, darkMat);
   });
 
   if (fluidAnchor) {
     const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.055 * S, .04 * S, .24 * S, 16), darkMat);
-    dev.position.set(hp.x, hp.y - .07 * S, hp.z + .24 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.035 * S, 14, 10),
+    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.05 * S, .038 * S, .22 * S, 16), darkMat);
+    dev.position.set(hp.x, hp.y - .06 * S, hp.z + .2 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.03 * S, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .5 }));
-    tip.position.set(hp.x, hp.y - .07 * S, hp.z + .36 * S); station.add(tip);
+    tip.position.set(hp.x, hp.y - .06 * S, hp.z + .31 * S); station.add(tip);
   }
 
   ring.scale.setScalar(Math.max(1, baseW / 1.4));
+}
+
+/* ---------- Ausstattung ---------- */
+const costume = new THREE.Group(); scene.add(costume);
+const dress = { top: [], bottom: [], shoes: [], socks: [] };
+const hairMat = new THREE.MeshStandardMaterial({ color: 0xa81f2c, roughness: .7 });
+const hairDark = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: .8 });
+const jacketMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: .7 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe8e9e4, roughness: .8 });
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3c4a2c, roughness: .85 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0xe6e9ec, roughness: .6 });
+const sockMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f5, roughness: .9 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xe8b48f, roughness: .55 });
+const tipMat = new THREE.MeshStandardMaterial({ color: 0xc4706a, roughness: .45 });
+const tailMat = new THREE.MeshStandardMaterial({ color: 0x35363b, roughness: .85 });
+
+function seg(a, b, r1, r2, mat) {
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  if (len < 1e-4) return null;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 10), mat);
+  m.position.copy(a).addScaledVector(dir, .5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  costume.add(m);
+  return m;
+}
+
+function buildCostume() {
+  while (costume.children.length) costume.remove(costume.children[0]);
+  Object.keys(dress).forEach(k => dress[k].length = 0);
+  const S = TORSO;
+  const w = (m) => { costume.add(m); return m; };
+
+  const hipL = new THREE.Vector3(), hipR = new THREE.Vector3();
+  if (rBones.thigh[0]) rBones.thigh[0].getWorldPosition(hipL);
+  if (rBones.thigh[1]) rBones.thigh[1].getWorldPosition(hipR);
+  const kneeL = new THREE.Vector3(), kneeR = new THREE.Vector3();
+  if (rBones.calf[0]) rBones.calf[0].getWorldPosition(kneeL);
+  if (rBones.calf[1]) rBones.calf[1].getWorldPosition(kneeR);
+
+  // Hose
+  [[hipL, kneeL], [hipR, kneeR]].forEach(([h, k]) => {
+    const p = seg(h, k, .085 * S, .07 * S, pantsMat);
+    if (p) dress.bottom.push(p);
+    const ank = new THREE.Vector3(k.x, k.y - .16 * S, k.z);
+    const shin = seg(k, ank, .07 * S, .05 * S, pantsMat);
+    if (shin) dress.bottom.push(shin);
+  });
+
+  // Socken
+  rBones.ankle.slice(0, 2).forEach(a => {
+    const p = new THREE.Vector3(); a.getWorldPosition(p);
+    const top = new THREE.Vector3(p.x, p.y + .09 * S, p.z);
+    const sock = seg(p, top, .045 * S, .045 * S, sockMat);
+    if (sock) dress.socks.push(sock);
+  });
+
+  // Sneaker
+  rBones.ankle.slice(0, 2).forEach(a => {
+    const p = new THREE.Vector3(); a.getWorldPosition(p);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(.09 * S, .06 * S, .2 * S), shoeMat);
+    shoe.position.set(p.x, p.y - .01 * S, p.z + .04 * S);
+    dress.shoes.push(w(shoe));
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(.095 * S, .022 * S, .205 * S), hairDark);
+    sole.position.set(p.x, p.y - .04 * S, p.z + .04 * S);
+    dress.shoes.push(w(sole));
+  });
+
+  // Jacke
+  if (fluidAnchor) {
+    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
+    const chest = new THREE.Vector3();
+    if (rBones.chest[0]) rBones.chest[0].getWorldPosition(chest);
+    else chest.set(hp.x, hp.y + .34 * S, hp.z);
+    const top = new THREE.Vector3(chest.x, chest.y + .1 * S, chest.z);
+    const body = seg(new THREE.Vector3(hp.x, hp.y + .05 * S, hp.z), top, .125 * S, .11 * S, jacketMat);
+    if (body) dress.top.push(body);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(.1 * S, .022 * S, 8, 20), jacketMat);
+    collar.position.set(top.x, top.y - .02 * S, top.z);
+    collar.rotation.x = Math.PI / 2;
+    dress.top.push(w(collar));
+    const shirt = new THREE.Mesh(new THREE.BoxGeometry(.05 * S, .18 * S, .02 * S), shirtMat);
+    shirt.position.set(hp.x, hp.y + .24 * S, hp.z + .1 * S);
+    shirt.rotation.x = -.12;
+    dress.top.push(w(shirt));
+  }
+
+  // Kopf: Haare, Ohren
+  if (rBones.head) {
+    const hd = new THREE.Vector3(); rBones.head.getWorldPosition(hd);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(.05 * S, 8, 6),
+        i < 4 ? hairMat : hairDark);
+      hair.position.set(hd.x + Math.cos(a) * .07 * S, hd.y + .1 * S + Math.sin(a * 2) * .02 * S, hd.z + Math.sin(a) * .07 * S);
+      hair.scale.set(1, .8, 1);
+      costume.add(hair);
+    }
+    const fringe = new THREE.Mesh(new THREE.ConeGeometry(.06 * S, .12 * S, 8), hairMat);
+    fringe.position.set(hd.x, hd.y + .02 * S, hd.z + .09 * S);
+    fringe.rotation.x = Math.PI;
+    costume.add(fringe);
+
+    [-1, 1].forEach(s => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(.045 * S, .14 * S, 6), hairDark);
+      ear.position.set(hd.x + s * .07 * S, hd.y + .16 * S, hd.z - .01 * S);
+      ear.rotation.z = -s * .3;
+      costume.add(ear);
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(.025 * S, .09 * S, 6), shirtMat);
+      inner.position.copy(ear.position);
+      inner.position.z += .012 * S;
+      inner.rotation.z = ear.rotation.z;
+      costume.add(inner);
+    });
+  }
+
+  // Schwanz
+  if (fluidAnchor) {
+    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
+    let prev = new THREE.Vector3(hp.x, hp.y - .04 * S, hp.z - .12 * S);
+    for (let i = 0; i < 4; i++) {
+      const nxt = new THREE.Vector3(prev.x, prev.y - .06 * S + i * .015 * S, prev.z - .14 * S);
+      const t = seg(prev, nxt, (.05 - i * .008) * S, (.042 - i * .008) * S, tailMat);
+      if (t) dress.bottom.push(t);
+      prev = nxt;
+    }
+  }
+
+  // Anatomie
+  if (fluidAnchor) {
+    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
+    const base = new THREE.Vector3(hp.x, hp.y - .07 * S, hp.z + .06 * S);
+    const shaft = seg(base, new THREE.Vector3(hp.x, hp.y - .11 * S, hp.z + .3 * S), .035 * S, .03 * S, skinMat);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.032 * S, 12, 10), tipMat);
+    tip.position.set(hp.x, hp.y - .11 * S, hp.z + .31 * S);
+    dress.bottom.push(w(tip));
+    if (shaft) { shaft.material = skinMat; dress.bottom.push(shaft); }
+  }
 }
 
 function registerBones(m) {
@@ -727,6 +866,7 @@ function finish(m) {
   group.add(model);
   placeZones();
   buildStation();
+  buildCostume();
   floor.position.y = feetY - .04;
   ring.position.y = feetY - .038;
   setFoot('off');
@@ -859,10 +999,10 @@ function updateDbg() {
     armY = _dv.y;
   }
   dbg.textContent =
-    `figK ${figK.toFixed(3)}  pelvis ${pelvisY.toFixed(3)}  feet ${feetY.toFixed(3)}  shW ${shoulderW.toFixed(3)}  figW ${figW.toFixed(3)}\n` +
+    `figK ${figK.toFixed(3)}  pelvis ${pelvisY.toFixed(3)}  feet ${feetY.toFixed(3)}  hipW ${hipW.toFixed(3)}\n` +
     `ankleA ${_da.x.toFixed(2)} ${_da.y.toFixed(2)} ${_da.z.toFixed(2)}\n` +
     `ankleB ${_db.x.toFixed(2)} ${_db.y.toFixed(2)} ${_db.z.toFixed(2)}\n` +
-    `armY ${armY.toFixed(2)}  (nah -1 = hängt)   zones ${hitboxes.length}`;
+    `armY ${armY.toFixed(2)}  zones ${hitboxes.length}`;
 }
 
 /* ---------- Loop ---------- */
@@ -879,11 +1019,6 @@ function loop() {
       const b = baseRot.get(bones.head);
       bones.head.rotation.z = b.z + Math.sin(t * 7) * .1 * mood;
     }
-    bones.ears.forEach((e, i) => {
-      if (!baseRot.has(e)) return;
-      const b = baseRot.get(e);
-      e.rotation.z = b.z + (i % 2 ? -1 : 1) * Math.sin(t * 16) * .2 * (laugh + feetT);
-    });
     if (bones.spine && baseRot.has(bones.spine)) {
       const b = baseRot.get(bones.spine);
       bones.spine.rotation.z = b.z + Math.sin(t * 24) * .04 * laugh;
@@ -1006,8 +1141,10 @@ document.querySelectorAll('#soleTools button').forEach(b => {
 
 function setFoot(mode) {
   foot = mode;
-  setSlot('shoes', mode === 'on');
-  setSlot('socks', mode !== 'off');
+  outfit.shoes.forEach(m => m.visible = mode === 'on');
+  outfit.socks.forEach(m => m.visible = mode !== 'off');
+  dress.shoes.forEach(m => m.visible = mode === 'on');
+  dress.socks.forEach(m => m.visible = mode !== 'off');
   document.querySelectorAll('[data-foot]').forEach(b => b.setAttribute('aria-pressed', b.dataset.foot === mode));
   $('back').disabled = mode === 'on';
   $('back').querySelector('small').textContent = mode === 'on' ? 'Erst Schuhe aus' : '';
