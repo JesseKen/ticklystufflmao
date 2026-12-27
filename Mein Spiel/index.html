@@ -694,139 +694,243 @@ function buildStation() {
 
 /* ---------- Ausstattung ---------- */
 const costume = new THREE.Group(); scene.add(costume);
-const dress = { top: [], bottom: [], shoes: [], socks: [] };
-const hairMat = new THREE.MeshStandardMaterial({ color: 0xa81f2c, roughness: .7 });
-const hairDark = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, roughness: .8 });
-const jacketMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: .7 });
-const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe8e9e4, roughness: .8 });
-const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3c4a2c, roughness: .85 });
-const shoeMat = new THREE.MeshStandardMaterial({ color: 0xe6e9ec, roughness: .6 });
-const sockMat = new THREE.MeshStandardMaterial({ color: 0xf2f4f5, roughness: .9 });
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xe8b48f, roughness: .55 });
-const tipMat = new THREE.MeshStandardMaterial({ color: 0xc4706a, roughness: .45 });
-const tailMat = new THREE.MeshStandardMaterial({ color: 0x35363b, roughness: .85 });
+const dress = { top: [], bottom: [], shoes: [], socks: [], tail: [] };
 
-function seg(a, b, r1, r2, mat) {
+const hairMat = new THREE.MeshStandardMaterial({ color: 0xb41e2c, roughness: .6 });
+const hairDeep = new THREE.MeshStandardMaterial({ color: 0x7c1220, roughness: .65 });
+const hairDark = new THREE.MeshStandardMaterial({ color: 0x2a1a1e, roughness: .8 });
+const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1d2228, roughness: .6 });
+const jacketTrim = new THREE.MeshStandardMaterial({ color: 0x9c1f2a, roughness: .5 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe9eae4, roughness: .85 });
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x4b5339, roughness: .92 });
+const pantsDark = new THREE.MeshStandardMaterial({ color: 0x343b28, roughness: .92 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0xeceef0, roughness: .5 });
+const shoeDark = new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: .7 });
+const shoeRed = new THREE.MeshStandardMaterial({ color: 0xb41f2c, roughness: .5 });
+const sockMat = new THREE.MeshStandardMaterial({ color: 0xf3f5f6, roughness: .95 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xe7b28d, roughness: .55 });
+const tipMat = new THREE.MeshStandardMaterial({ color: 0xc4706a, roughness: .45 });
+const eyeDark = new THREE.MeshStandardMaterial({ color: 0x2b1216, roughness: .3 });
+const eyeIris = new THREE.MeshStandardMaterial({ color: 0xd93a42, roughness: .25 });
+const eyeGlow = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const goldBit = new THREE.MeshStandardMaterial({ color: 0xd8b164, roughness: .35, metalness: .6 });
+const tailBase = new THREE.MeshStandardMaterial({ color: 0x3a3338, roughness: .85 });
+const tailFur = new THREE.MeshStandardMaterial({ color: 0xb41e2c, roughness: .9 });
+const tailTip = new THREE.MeshStandardMaterial({ color: 0xf0dcd4, roughness: .9 });
+
+let headAttach = null, tailGroup = null, headQ0 = null, tailQ0 = null;
+const headOff = new THREE.Vector3();
+
+function put(parent, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  parent.add(m); return m;
+}
+function seg(a, b, r1, r2, mat, bucket) {
   const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
   if (len < 1e-4) return null;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 10), mat);
   m.position.copy(a).addScaledVector(dir, .5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
   costume.add(m);
+  if (bucket) bucket.push(m);
   return m;
 }
 
 function buildCostume() {
   while (costume.children.length) costume.remove(costume.children[0]);
   Object.keys(dress).forEach(k => dress[k].length = 0);
+  headAttach = tailGroup = null; headQ0 = tailQ0 = null;
+  if (!model || !rBones.head || !fluidAnchor) return;
+
   const S = TORSO;
-  const w = (m) => { costume.add(m); return m; };
+  const V = b => { const p = new THREE.Vector3(); if (b) b.getWorldPosition(p); return p; };
 
-  const hipL = new THREE.Vector3(), hipR = new THREE.Vector3();
-  if (rBones.thigh[0]) rBones.thigh[0].getWorldPosition(hipL);
-  if (rBones.thigh[1]) rBones.thigh[1].getWorldPosition(hipR);
-  const kneeL = new THREE.Vector3(), kneeR = new THREE.Vector3();
-  if (rBones.calf[0]) rBones.calf[0].getWorldPosition(kneeL);
-  if (rBones.calf[1]) rBones.calf[1].getWorldPosition(kneeR);
+  const hipL = V(rBones.thigh[0]), hipR = V(rBones.thigh[1]);
+  const kneeL = V(rBones.calf[0]), kneeR = V(rBones.calf[1]);
+  const ankL = V(rBones.ankle[0]), ankR = V(rBones.ankle[1]);
+  const shL = V(rBones.upperArm[0]), shR = V(rBones.upperArm[1]);
+  const wrL = V(rBones.wrist[0]), wrR = V(rBones.wrist[1]);
+  const hips = V(fluidAnchor);
+  const chest = V(rBones.chest[0] || bones.spine);
+  const head = V(rBones.head);
 
-  // Hose
-  [[hipL, kneeL], [hipR, kneeR]].forEach(([h, k]) => {
-    const p = seg(h, k, .085 * S, .07 * S, pantsMat);
-    if (p) dress.bottom.push(p);
-    const ank = new THREE.Vector3(k.x, k.y - .16 * S, k.z);
-    const shin = seg(k, ank, .07 * S, .05 * S, pantsMat);
-    if (shin) dress.bottom.push(shin);
+  /* --- Hose --- */
+  const waistBlock = put(costume, new THREE.BoxGeometry(hipW * 1.16, hipW * .58, hipW * .92), pantsMat,
+    hips.x, hips.y + hipW * .06, hips.z);
+  dress.bottom.push(waistBlock);
+  const belt = put(costume, new THREE.TorusGeometry(hipW * .74, hipW * .075, 6, 20), pantsDark,
+    hips.x, hips.y + hipW * .3, hips.z, Math.PI / 2);
+  dress.bottom.push(belt);
+  const buckle = put(costume, new THREE.BoxGeometry(hipW * .2, hipW * .18, hipW * .1), goldBit,
+    hips.x, hips.y + hipW * .3, hips.z + hipW * .7);
+  dress.bottom.push(buckle);
+
+  [[hipL, kneeL, ankL], [hipR, kneeR, ankR]].forEach(([h, k, a]) => {
+    seg(h, k, hipW * .3, hipW * .23, pantsMat, dress.bottom);
+    const knee = put(costume, new THREE.SphereGeometry(hipW * .245, 10, 8), pantsDark, k.x, k.y, k.z);
+    dress.bottom.push(knee);
+    seg(k, a, hipW * .23, hipW * .16, pantsMat, dress.bottom);
+    const out = Math.sign(h.x - hips.x) || 1;
+    const pocket = put(costume, new THREE.BoxGeometry(hipW * .2, hipW * .28, hipW * .26), pantsDark,
+      (h.x + k.x) / 2 + out * hipW * .24, (h.y + k.y) / 2, (h.z + k.z) / 2, 0, out * .12);
+    dress.bottom.push(pocket);
+    const flap = put(costume, new THREE.BoxGeometry(hipW * .21, hipW * .06, hipW * .27), pantsMat,
+      pocket.position.x, pocket.position.y + hipW * .15, pocket.position.z);
+    dress.bottom.push(flap);
+    const cuff = put(costume, new THREE.TorusGeometry(hipW * .185, hipW * .05, 6, 14), pantsDark,
+      a.x, a.y - hipW * .04, a.z, Math.PI / 2);
+    dress.bottom.push(cuff);
   });
 
-  // Socken
-  rBones.ankle.slice(0, 2).forEach(a => {
-    const p = new THREE.Vector3(); a.getWorldPosition(p);
-    const top = new THREE.Vector3(p.x, p.y + .09 * S, p.z);
-    const sock = seg(p, top, .045 * S, .045 * S, sockMat);
-    if (sock) dress.socks.push(sock);
+  /* --- Socken --- */
+  [ankL, ankR].forEach(p => {
+    seg(p, new THREE.Vector3(p.x, p.y + S * .1, p.z), hipW * .2, hipW * .2, sockMat, dress.socks);
   });
 
-  // Sneaker
-  rBones.ankle.slice(0, 2).forEach(a => {
-    const p = new THREE.Vector3(); a.getWorldPosition(p);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(.09 * S, .06 * S, .2 * S), shoeMat);
-    shoe.position.set(p.x, p.y - .01 * S, p.z + .04 * S);
-    dress.shoes.push(w(shoe));
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(.095 * S, .022 * S, .205 * S), hairDark);
-    sole.position.set(p.x, p.y - .04 * S, p.z + .04 * S);
-    dress.shoes.push(w(sole));
-  });
-
-  // Jacke
-  if (fluidAnchor) {
-    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const chest = new THREE.Vector3();
-    if (rBones.chest[0]) rBones.chest[0].getWorldPosition(chest);
-    else chest.set(hp.x, hp.y + .34 * S, hp.z);
-    const top = new THREE.Vector3(chest.x, chest.y + .1 * S, chest.z);
-    const body = seg(new THREE.Vector3(hp.x, hp.y + .05 * S, hp.z), top, .125 * S, .11 * S, jacketMat);
-    if (body) dress.top.push(body);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(.1 * S, .022 * S, 8, 20), jacketMat);
-    collar.position.set(top.x, top.y - .02 * S, top.z);
-    collar.rotation.x = Math.PI / 2;
-    dress.top.push(w(collar));
-    const shirt = new THREE.Mesh(new THREE.BoxGeometry(.05 * S, .18 * S, .02 * S), shirtMat);
-    shirt.position.set(hp.x, hp.y + .24 * S, hp.z + .1 * S);
-    shirt.rotation.x = -.12;
-    dress.top.push(w(shirt));
-  }
-
-  // Kopf: Haare, Ohren
-  if (rBones.head) {
-    const hd = new THREE.Vector3(); rBones.head.getWorldPosition(hd);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const hair = new THREE.Mesh(new THREE.SphereGeometry(.05 * S, 8, 6),
-        i < 4 ? hairMat : hairDark);
-      hair.position.set(hd.x + Math.cos(a) * .07 * S, hd.y + .1 * S + Math.sin(a * 2) * .02 * S, hd.z + Math.sin(a) * .07 * S);
-      hair.scale.set(1, .8, 1);
-      costume.add(hair);
+  /* --- Sneaker --- */
+  [ankL, ankR].forEach(p => {
+    const y = p.y - hipW * .05, z = p.z + hipW * .1;
+    dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .46, hipW * .13, hipW * 1.1), shoeDark, p.x, y - hipW * .14, z));
+    dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .45, hipW * .16, hipW * 1.05), shoeMat, p.x, y, z));
+    dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .44, hipW * .17, hipW * .3), shoeMat, p.x, y + hipW * .02, z + hipW * .5));
+    dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .46, hipW * .18, hipW * .22), shoeDark, p.x, y + hipW * .03, z - hipW * .44));
+    dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .47, hipW * .07, hipW * .5), shoeRed, p.x, y - hipW * .07, z + hipW * .12));
+    dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .26, hipW * .3, hipW * .12), shoeMat, p.x, y + hipW * .16, z - hipW * .28, -.2));
+    for (let i = 0; i < 3; i++) {
+      dress.shoes.push(put(costume, new THREE.BoxGeometry(hipW * .3, hipW * .03, hipW * .05), shoeDark,
+        p.x, y + hipW * (.14 + i * .001), z - hipW * (.05 - i * .1)));
     }
-    const fringe = new THREE.Mesh(new THREE.ConeGeometry(.06 * S, .12 * S, 8), hairMat);
-    fringe.position.set(hd.x, hd.y + .02 * S, hd.z + .09 * S);
-    fringe.rotation.x = Math.PI;
-    costume.add(fringe);
+  });
 
-    [-1, 1].forEach(s => {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(.045 * S, .14 * S, 6), hairDark);
-      ear.position.set(hd.x + s * .07 * S, hd.y + .16 * S, hd.z - .01 * S);
-      ear.rotation.z = -s * .3;
-      costume.add(ear);
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(.025 * S, .09 * S, 6), shirtMat);
-      inner.position.copy(ear.position);
-      inner.position.z += .012 * S;
-      inner.rotation.z = ear.rotation.z;
-      costume.add(inner);
-    });
+  /* --- Shirt + Jacke --- */
+  const torsoR = hipW * .78;
+  const jy0 = hips.y + S * .02, jy1 = chest.y + S * .08;
+  const jh = Math.max(.1, jy1 - jy0);
+  const shirt = put(costume, new THREE.CylinderGeometry(torsoR * .84, torsoR * .9, jh, 14, 1, true), shirtMat,
+    hips.x, (jy0 + jy1) / 2, hips.z);
+  dress.top.push(shirt);
+  const jacket = put(costume, new THREE.CylinderGeometry(torsoR * .98, torsoR * 1.02, jh, 16, 1, true, .34, Math.PI * 2 - .68), jacketMat,
+    hips.x, (jy0 + jy1) / 2, hips.z);
+  dress.top.push(jacket);
+  const hem = put(costume, new THREE.TorusGeometry(torsoR * 1.02, hipW * .06, 6, 20), jacketTrim,
+    hips.x, jy0, hips.z, Math.PI / 2);
+  dress.top.push(hem);
+  const collar = put(costume, new THREE.TorusGeometry(torsoR * .82, hipW * .08, 8, 22), jacketMat,
+    hips.x, jy1, hips.z, Math.PI / 2);
+  dress.top.push(collar);
+  const collarTrim = put(costume, new THREE.TorusGeometry(torsoR * .82, hipW * .035, 6, 22), jacketTrim,
+    hips.x, jy1 + hipW * .08, hips.z, Math.PI / 2);
+  dress.top.push(collarTrim);
+  const zip = put(costume, new THREE.BoxGeometry(hipW * .06, jh * .92, hipW * .05), goldBit,
+    hips.x + torsoR * .9, (jy0 + jy1) / 2, hips.z);
+  dress.top.push(zip);
+  [shL, shR].forEach((s, i) => {
+    const cap = put(costume, new THREE.SphereGeometry(hipW * .3, 10, 8), jacketMat, s.x, s.y, s.z);
+    dress.top.push(cap);
+    const patch = put(costume, new THREE.BoxGeometry(hipW * .2, hipW * .1, hipW * .3), jacketTrim,
+      s.x + (i ? -1 : 1) * hipW * .18, s.y + hipW * .12, s.z);
+    dress.top.push(patch);
+  });
+  [[shL, wrL], [shR, wrR]].forEach(([s, w]) => {
+    seg(s, w, hipW * .22, hipW * .17, jacketMat, dress.top);
+    const cuff = put(costume, new THREE.TorusGeometry(hipW * .18, hipW * .04, 6, 12), jacketTrim,
+      w.x, w.y, w.z, Math.PI / 2);
+    dress.top.push(cuff);
+  });
+  const tag = put(costume, new THREE.BoxGeometry(hipW * .1, hipW * .16, hipW * .04), goldBit,
+    hips.x + torsoR * .55, jy1 - S * .16, hips.z + torsoR * .82, 0, 0, .2);
+  dress.top.push(tag);
+
+  /* --- Kopf: Haar, Ohren, Gesicht --- */
+  const bb = new THREE.Box3().setFromObject(model);
+  const topY = bb.max.y;
+  const hc = new THREE.Vector3(head.x, (head.y + topY) / 2, head.z);
+  const r = clamp((topY - head.y) * .48, .042, .12);
+  headOff.copy(hc).sub(head);
+
+  headAttach = new THREE.Group();
+  headAttach.position.copy(hc);
+  const q0 = new THREE.Quaternion();
+  rBones.head.getWorldQuaternion(q0); headQ0 = q0.clone().invert();
+  costume.add(headAttach);
+
+  put(headAttach, new THREE.SphereGeometry(r * 1.08, 18, 14, 0, Math.PI * 2, 0, Math.PI * .62), hairMat, 0, r * .1, 0);
+  const back = put(headAttach, new THREE.SphereGeometry(r * 1.0, 14, 12), hairDeep, 0, -r * .05, -r * .18);
+  back.scale.set(.95, .95, 1.05);
+  const nape = put(headAttach, new THREE.ConeGeometry(r * .45, r * 1.1, 6), hairDark, 0, -r * .7, -r * .5, 2.9);
+  nape.scale.set(1.5, 1, .6);
+
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + .18;
+    const sx = Math.cos(a), sz = Math.sin(a);
+    const n = Math.sin(i * 12.9898) * .5 + .5;
+    const len = r * (1.0 + n * .85);
+    const mat = i % 4 === 0 ? hairDark : i % 3 === 0 ? hairDeep : hairMat;
+    const sp = put(headAttach, new THREE.ConeGeometry(r * .29, len, 5), mat,
+      sx * r * .82, r * .5 + Math.abs(sz) * r * .12, sz * r * .78,
+      sz * .62 - .18, 0, -sx * .58);
+    sp.scale.set(1, 1, .75);
+  }
+  [-1, 1].forEach(s => {
+    const bang = put(headAttach, new THREE.ConeGeometry(r * .26, r * 1.25, 5), hairMat,
+      s * r * .55, r * .05, r * .66, 2.35, 0, s * .22);
+    bang.scale.set(1, 1, .7);
+    const lock = put(headAttach, new THREE.ConeGeometry(r * .19, r * .95, 5), hairDeep,
+      s * r * .92, -r * .1, r * .3, 2.75, 0, s * .3);
+    lock.scale.set(1, 1, .7);
+  });
+
+  [-1, 1].forEach(s => {
+    const ear = put(headAttach, new THREE.ConeGeometry(r * .4, r * 1.55, 6), hairMat,
+      s * r * .55, r * .88, -r * .06, -.16, 0, -s * .36);
+    ear.scale.set(1, 1, .6);
+    const inner = put(headAttach, new THREE.ConeGeometry(r * .22, r * 1.0, 5), tipMat,
+      s * r * .56, r * .84, r * .04, -.16, 0, -s * .36);
+    inner.scale.set(1, 1, .4);
+  });
+
+  [-1, 1].forEach(s => {
+    put(headAttach, new THREE.SphereGeometry(r * .27, 10, 8), eyeDark, s * r * .4, r * .04, r * .82).scale.set(1, 1.15, .5);
+    put(headAttach, new THREE.SphereGeometry(r * .18, 10, 8), eyeIris, s * r * .4, r * .04, r * .88).scale.set(1, 1.15, .5);
+    put(headAttach, new THREE.SphereGeometry(r * .09, 8, 6), eyeDark, s * r * .4, r * .04, r * .93).scale.set(1, 1.1, .4);
+    put(headAttach, new THREE.SphereGeometry(r * .06, 6, 6), eyeGlow, s * r * .46, r * .1, r * .95);
+    put(headAttach, new THREE.BoxGeometry(r * .56, r * .1, r * .08), hairDeep, s * r * .42, r * .44, r * .82, 0, 0, s * .2);
+  });
+  put(headAttach, new THREE.ConeGeometry(r * .1, r * .18, 4), tipMat, 0, -r * .16, r * .9, Math.PI / 2);
+  put(headAttach, new THREE.BoxGeometry(r * .34, r * .09, r * .05), eyeDark, 0, -r * .5, r * .86);
+  const choker = put(headAttach, new THREE.TorusGeometry(r * .62, r * .1, 6, 16), jacketMat, 0, -r * .95, 0, Math.PI / 2);
+  put(headAttach, new THREE.SphereGeometry(r * .13, 8, 8), goldBit, 0, -r * 1.02, r * .58);
+  choker.scale.set(1, 1, .8);
+
+  /* --- Schwanz --- */
+  tailGroup = new THREE.Group();
+  tailGroup.position.copy(hips);
+  const qt = new THREE.Quaternion();
+  fluidAnchor.getWorldQuaternion(qt); tailQ0 = qt.clone().invert();
+  costume.add(tailGroup);
+  let prev = new THREE.Vector3(0, -hipW * .12, -hipW * .42);
+  for (let i = 0; i < 6; i++) {
+    const nx = new THREE.Vector3(
+      prev.x + Math.sin(i * 1.7) * hipW * .05,
+      prev.y - hipW * .2 + i * hipW * .035,
+      prev.z - hipW * .3 + i * hipW * .02
+    );
+    const rr = hipW * (.17 - i * .021);
+    seg(prev, nx, rr, Math.max(hipW * .03, rr - hipW * .022), i > 3 ? tailTip : i > 1 ? tailFur : tailBase, dress.tail);
+    prev = nx;
   }
 
-  // Schwanz
-  if (fluidAnchor) {
-    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    let prev = new THREE.Vector3(hp.x, hp.y - .04 * S, hp.z - .12 * S);
-    for (let i = 0; i < 4; i++) {
-      const nxt = new THREE.Vector3(prev.x, prev.y - .06 * S + i * .015 * S, prev.z - .14 * S);
-      const t = seg(prev, nxt, (.05 - i * .008) * S, (.042 - i * .008) * S, tailMat);
-      if (t) dress.bottom.push(t);
-      prev = nxt;
-    }
-  }
-
-  // Anatomie
-  if (fluidAnchor) {
-    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const base = new THREE.Vector3(hp.x, hp.y - .07 * S, hp.z + .06 * S);
-    const shaft = seg(base, new THREE.Vector3(hp.x, hp.y - .11 * S, hp.z + .3 * S), .035 * S, .03 * S, skinMat);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.032 * S, 12, 10), tipMat);
-    tip.position.set(hp.x, hp.y - .11 * S, hp.z + .31 * S);
-    dress.bottom.push(w(tip));
-    if (shaft) { shaft.material = skinMat; dress.bottom.push(shaft); }
-  }
+  /* --- Anatomie --- */
+  const base = new THREE.Vector3(hips.x, hips.y - hipW * .3, hips.z + hipW * .2);
+  const shaft = seg(base, new THREE.Vector3(hips.x, hips.y - hipW * .42, hips.z + hipW * 1.45), hipW * .18, hipW * .15, skinMat, dress.bottom);
+  put(costume, new THREE.SphereGeometry(hipW * .17, 12, 10), tipMat, hips.x, hips.y - hipW * .43, hips.z + hipW * 1.5);
+  dress.bottom.push(costume.children[costume.children.length - 1]);
+  [-1, 1].forEach(s => {
+    const b = put(costume, new THREE.SphereGeometry(hipW * .21, 10, 8), skinMat, hips.x + s * hipW * .22, hips.y - hipW * .34, hips.z + hipW * .18);
+    b.scale.set(1, .95, 1.1); dress.bottom.push(b);
+  });
+  if (shaft) dress.bottom.push(shaft);
 }
 
 function registerBones(m) {
@@ -853,6 +957,13 @@ function registerBones(m) {
 function finish(m) {
   model = m;
   model.rotation.y = 0;
+  model.traverse(c => {
+    if (!c.isMesh || !c.material) return;
+    const mt = c.material.clone();
+    if (mt.color) mt.color.setHex(0xe0aa84);
+    mt.roughness = .62; mt.metalness = .04;
+    c.material = mt;
+  });
   model.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(model);
   const size = bb.getSize(new THREE.Vector3());
@@ -875,7 +986,7 @@ function finish(m) {
 
 function dummy() {
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc8ced3, roughness: .6 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe0aa84, roughness: .6 });
   const cloth = new THREE.MeshStandardMaterial({ color: 0x333b44, roughness: .8 });
   const mk = (geo, mat, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
   mk(new THREE.CapsuleGeometry(.2, .38, 6, 12), cloth, 0, -.42, -.08);
@@ -988,6 +1099,8 @@ function tick(dt) {
 /* ---------- Debug ---------- */
 const dbg = $('dbg');
 const _dq = new THREE.Quaternion(), _dv = new THREE.Vector3(), _da = new THREE.Vector3(), _db = new THREE.Vector3();
+const _hq = new THREE.Quaternion(), _hp = new THREE.Vector3(), _sway = new THREE.Quaternion();
+const _axZ = new THREE.Vector3(0, 0, 1);
 function updateDbg() {
   if (!document.body.classList.contains('dbg')) return;
   if (rBones.ankle[0]) rBones.ankle[0].getWorldPosition(_da);
@@ -1002,7 +1115,7 @@ function updateDbg() {
     `figK ${figK.toFixed(3)}  pelvis ${pelvisY.toFixed(3)}  feet ${feetY.toFixed(3)}  hipW ${hipW.toFixed(3)}\n` +
     `ankleA ${_da.x.toFixed(2)} ${_da.y.toFixed(2)} ${_da.z.toFixed(2)}\n` +
     `ankleB ${_db.x.toFixed(2)} ${_db.y.toFixed(2)} ${_db.z.toFixed(2)}\n` +
-    `armY ${armY.toFixed(2)}  zones ${hitboxes.length}`;
+    `armY ${armY.toFixed(2)}  zones ${hitboxes.length}  dress ${dress.top.length}/${dress.bottom.length}`;
 }
 
 /* ---------- Loop ---------- */
@@ -1026,6 +1139,22 @@ function loop() {
     if (bones.jaw && baseRot.has(bones.jaw)) {
       const b = baseRot.get(bones.jaw);
       bones.jaw.rotation.x = b.x + laugh * .16;
+    }
+    model.updateMatrixWorld(true);
+    if (headAttach && rBones.head && headQ0) {
+      rBones.head.getWorldQuaternion(_hq);
+      rBones.head.getWorldPosition(_hp);
+      headAttach.quaternion.copy(_hq).multiply(headQ0);
+      headAttach.position.copy(_hp).add(headOff);
+      headAttach.scale.setScalar(figK);
+    }
+    if (tailGroup && fluidAnchor && tailQ0) {
+      fluidAnchor.getWorldQuaternion(_hq);
+      fluidAnchor.getWorldPosition(_hp);
+      tailGroup.quaternion.copy(_hq).multiply(tailQ0)
+        .multiply(_sway.setFromAxisAngle(_axZ, Math.sin(t * .8) * .16 + Math.sin(t * 2.3) * .05));
+      tailGroup.position.copy(_hp);
+      tailGroup.scale.setScalar(figK);
     }
     updateDbg();
   }
