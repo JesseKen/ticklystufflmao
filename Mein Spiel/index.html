@@ -201,6 +201,7 @@ h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
 #start .row06 { margin-top: 9px; color: var(--dim); font-size: 12px; }
 #start button { padding: 0 12px; min-height: 36px; color: var(--lime); border: 1px solid #eefb4560; }
 #start button:first-child { background: var(--lime); color: #151d24; }
+#reason06 { margin: 10px 0 0; color: #ffb8a8; font: 12px/1.4 Consolas, monospace; white-space: pre-wrap; }
 #start #preSound06 { margin-top: 14px; min-height: 40px; font-size: 13px; width: 100%; }
 
 #dbg { display: none; position: fixed; left: 8px; bottom: 8px; z-index: 20; pointer-events: none;
@@ -378,6 +379,10 @@ const TORSO = 0.55;
 const MODEL = 'komano.glb';
 if (location.search.includes('debug')) document.body.classList.add('dbg');
 
+function report(msg) { const r = $('reason06'); if (r) r.textContent = String(msg); }
+addEventListener('error', e => report('FEHLER: ' + e.message + '  @ Zeile ' + e.lineno));
+addEventListener('unhandledrejection', e => report('FEHLER: ' + (e.reason && e.reason.message || e.reason)));
+
 const TXT = {
   de: { wide: 'Wide', front: 'Front', side: 'Side', rear: 'Rear', face: 'Face', belly: 'Belly',
         masturbator: 'Masturbator', pants: 'Hose', feet: 'Feet', shoes: 'Shoes', toes: 'Toes', top: 'Top' },
@@ -524,7 +529,6 @@ const goldBit = new THREE.MeshStandardMaterial({ color: 0xd8b164, roughness: .3,
 const tailBase = new THREE.MeshStandardMaterial({ color: 0x141d33, roughness: .85 });
 const tailFur = new THREE.MeshStandardMaterial({ color: 0x16233f, roughness: .9 });
 const tailTip = new THREE.MeshStandardMaterial({ color: 0xe6e9ec, roughness: .9 });
-const bladeMat = new THREE.MeshStandardMaterial({ color: 0x3a4249, roughness: .35, metalness: .8 });
 
 function classify(n) {
   n = (n || '').toLowerCase();
@@ -614,8 +618,8 @@ function cable(a, b, sag, r, mat) {
   const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
   station.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, r, 6, false), mat));
 }
-function vent(x, y, z, n, w, gap, ry = 0) {
-  for (let i = 0; i < n; i++) panel(w, .008, .012, navyDark, x, y + i * gap, z, 0, ry, 0);
+function vent(x, y, z, n, w, gap) {
+  for (let i = 0; i < n; i++) panel(w, .008, .012, navyDark, x, y + i * gap, z);
 }
 function screenTex() {
   const cv = document.createElement('canvas'); cv.width = 700; cv.height = 380;
@@ -623,7 +627,7 @@ function screenTex() {
   c.fillStyle = '#0a0f0d'; c.fillRect(0, 0, 700, 380);
   c.strokeStyle = '#2c3d2e'; c.lineWidth = 6; c.strokeRect(9, 9, 682, 362);
   c.fillStyle = '#c9f24a'; c.font = 'bold 15px Consolas,monospace';
-  ['Codename', 'Sex', 'Birthday', 'Race', 'Heart rate', 'BPM'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520, 610][i], 44));
+  ['Codename', 'Sex', 'Birthday', 'Race', 'Heart rate'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520][i], 44));
   c.font = 'bold 24px Consolas,monospace';
   ['Komano', 'Male', 'Aug 16', 'Perro', '78'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520][i], 76));
   c.fillStyle = '#7dff6a'; c.font = 'bold 30px Consolas,monospace'; c.fillText('79', 520, 118);
@@ -646,8 +650,7 @@ function screenTex() {
   c.fillStyle = '#c9f24a'; c.fillText('>> HIGH (boosted)', 210, 244);
   c.fillStyle = '#8fb03a'; c.fillText('Status', 26, 290);
   c.fillStyle = '#c9f24a'; c.fillText('RESTRAINED', 90, 290);
-  c.strokeStyle = '#2c3d2e'; c.lineWidth = 2;
-  c.strokeRect(210, 268, 200, 34);
+  c.strokeStyle = '#2c3d2e'; c.lineWidth = 2; c.strokeRect(210, 268, 200, 34);
   c.fillStyle = '#7dff6a'; c.font = 'bold 16px Consolas,monospace'; c.fillText('CK6', 600, 300);
   c.font = '10px Consolas,monospace'; c.fillStyle = '#8fb03a'; c.fillText('STATION', 596, 316);
   return new THREE.CanvasTexture(cv);
@@ -666,11 +669,11 @@ function buildStation() {
   const ankles = rBones.ankle.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
   const wrists = rBones.wrist.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
   const az = ankles.length ? Math.min(...ankles.map(a => a.z)) : -.2 * S;
-  const baseFront = .5 * S, baseBack = az - .24 * S;
+  const baseFront = .5 * S, baseBack = az - .26 * S;
   const baseD = baseFront - baseBack, baseZ = (baseFront + baseBack) / 2;
   const baseW = seatW * 2.5;
   const topY = headY + .34 * S;
-  const backWall = az - .06 * S;
+  const backWall = az - .14 * S;
 
   /* Grundplatte */
   panel(baseW, .1 * S, baseD, navyDark, 0, y0 + .05 * S, baseZ);
@@ -692,7 +695,7 @@ function buildStation() {
   [-1, 1].forEach(s => {
     cyl(.03 * S, .03 * S, .34 * S, redMat, s * seatW * .52, seatY + .09 * S, .02 * S, Math.PI / 2);
   });
-  cyl(.024 * S, .024 * S, seatY - y0 - .14 * S, steelMat, 0, (y0 + .14 * S + seatY) / 2, -.02 * S);
+  cyl(.024 * S, .024 * S, Math.max(.08, seatY - y0 - .14 * S), steelMat, 0, (y0 + .14 * S + seatY) / 2, -.02 * S);
   panel(.16 * S, .06 * S, .12 * S, goldMat, 0, y0 + .16 * S, -.02 * S);
 
   /* Rückwand mit Fußdurchführungen */
@@ -701,28 +704,26 @@ function buildStation() {
   panel(baseW * .66, wallH * .82, .04 * S, navyMat, 0, y0 + wallH * .52, backWall - .05 * S);
   panel(baseW * .82, .035 * S, .12 * S, goldMat, 0, y0 + wallH + .01 * S, backWall);
   ankles.forEach(a => {
-    const py = a.y;
-    cyl(.075 * S, .075 * S, .09 * S, goldMat, a.x, py, backWall, Math.PI / 2);
-    cyl(.062 * S, .062 * S, .1 * S, blackMat, a.x, py, backWall - .005 * S, Math.PI / 2);
-    panel(.19 * S, .19 * S, .02 * S, navyDark, a.x, py, backWall - .06 * S);
+    cyl(.075 * S, .075 * S, .09 * S, goldMat, a.x, a.y, backWall, Math.PI / 2);
+    cyl(.062 * S, .062 * S, .1 * S, blackMat, a.x, a.y, backWall - .005 * S, Math.PI / 2);
+    panel(.19 * S, .19 * S, .02 * S, navyDark, a.x, a.y, backWall - .06 * S);
     [-1, 1].forEach(s => {
-      panel(.02 * S, .16 * S, .03 * S, steelMat, a.x + s * .1 * S, py, backWall - .02 * S);
+      panel(.02 * S, .16 * S, .03 * S, steelMat, a.x + s * .1 * S, a.y, backWall - .02 * S);
     });
   });
-  /* Zehenriemen an den Durchführungen */
   ankles.forEach(a => {
-    panel(.11 * S, .012 * S, .06 * S, blackMat, a.x, a.y - .02 * S, a.z - .1 * S);
-    panel(.09 * S, .012 * S, .05 * S, blackMat, a.x, a.y - .06 * S, a.z - .13 * S, .3);
+    panel(.11 * S, .012 * S, .06 * S, blackMat, a.x, a.y - .02 * S, a.z - .09 * S);
+    panel(.09 * S, .012 * S, .05 * S, blackMat, a.x, a.y - .06 * S, a.z - .12 * S, .3);
   });
 
-  /* Rückwand-Aufbau + Kopfstütze */
+  /* Kopfstütze */
   panel(seatW * .7, .04 * S, .16 * S, steelMat, 0, topY, backWall - .02 * S);
   panel(seatW * .5, .05 * S, .07 * S, blackMat, 0, headY + .1 * S, backWall + .06 * S);
   [-1, 1].forEach(s => {
     cyl(.03 * S, .03 * S, .09 * S, rubberMat, s * seatW * .17, headY + .1 * S, backWall + .1 * S, Math.PI / 2);
   });
 
-  /* Ablagebrett über dem Kopf */
+  /* Ablagebrett */
   panel(baseW * .84, .05 * S, .3 * S, navyMat, 0, topY + .05 * S, backWall + .2 * S);
   panel(baseW * .86, .012 * S, .31 * S, steelMat, 0, topY + .08 * S, backWall + .2 * S);
   panel(baseW * .5, .014 * S, .05 * S, ledMat, 0, topY + .03 * S, backWall + .35 * S);
@@ -730,7 +731,7 @@ function buildStation() {
     panel(.1 * S, .03 * S, .28 * S, redMat, s * baseW * .44, topY + .06 * S, backWall + .2 * S);
   });
 
-  /* Schuh- und Sockenrequisiten auf dem Brett */
+  /* Schuhe + Socken auf dem Brett */
   [-1, 1].forEach(s => {
     const sx = s * baseW * .3, sy = topY + .085 * S, sz = backWall + .2 * S;
     const shoe = new THREE.Group(); shoe.position.set(sx, sy, sz); shoe.rotation.y = s * .5; station.add(shoe);
@@ -743,10 +744,10 @@ function buildStation() {
     shelfProps.shoe.push(shoe);
 
     const sock = new THREE.Group(); sock.position.set(s * baseW * .42, topY + .05 * S, backWall + .36 * S); station.add(sock);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(.036 * S, .042 * S, .16 * S, 12), sockMat);
-    tube.position.y = -.06 * S; sock.add(tube);
-    const toeS = new THREE.Mesh(new THREE.SphereGeometry(.04 * S, 12, 10), sockMat);
-    toeS.scale.set(1, 1.4, .9); toeS.position.y = -.14 * S; sock.add(toeS);
+    const stube = new THREE.Mesh(new THREE.CylinderGeometry(.036 * S, .042 * S, .16 * S, 12), sockMat);
+    stube.position.y = -.06 * S; sock.add(stube);
+    const stoe = new THREE.Mesh(new THREE.SphereGeometry(.04 * S, 12, 10), sockMat);
+    stoe.scale.set(1, 1.4, .9); stoe.position.y = -.14 * S; sock.add(stoe);
     shelfProps.sock.push(sock);
   });
 
@@ -768,10 +769,10 @@ function buildStation() {
     const s = w.x > 0 ? 1 : -1;
     const px = s * (seatW / 2 + .3 * S);
     rod(new THREE.Vector3(px, w.y + .05 * S, .14 * S), new THREE.Vector3(w.x, w.y + .02 * S, w.z), .012 * S, steelMat);
-    const clamp = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .014 * S, 8, 20), steelMat);
-    clamp.position.copy(w); clamp.rotation.x = Math.PI / 2; station.add(clamp);
-    const clamp2 = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .007 * S, 8, 20), goldMat);
-    clamp2.position.copy(w); clamp2.position.y -= .025 * S; clamp2.rotation.x = Math.PI / 2; station.add(clamp2);
+    const grip = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .014 * S, 8, 20), steelMat);
+    grip.position.copy(w); grip.rotation.x = Math.PI / 2; station.add(grip);
+    const grip2 = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .007 * S, 8, 20), goldMat);
+    grip2.position.copy(w); grip2.position.y -= .025 * S; grip2.rotation.x = Math.PI / 2; station.add(grip2);
     panel(.13 * S, .025 * S, .09 * S, navyDark, w.x, w.y - .055 * S, w.z);
   });
 
@@ -794,16 +795,16 @@ function buildStation() {
     rim.position.set(hp.x, hp.y - .1 * S, dz + .21 * S); rim.rotation.x = Math.PI / 2; station.add(rim);
     const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.048 * S, .048 * S, .03 * S, 18), rubberMat);
     mouth.position.set(hp.x, hp.y - .1 * S, dz + .21 * S); mouth.rotation.x = Math.PI / 2; station.add(mouth);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.034 * S, 14, 10),
+    const gtip = new THREE.Mesh(new THREE.SphereGeometry(.034 * S, 14, 10),
       new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .45 }));
-    tip.position.set(hp.x, hp.y - .1 * S, dz + .23 * S); station.add(tip);
+    gtip.position.set(hp.x, hp.y - .1 * S, dz + .23 * S); station.add(gtip);
     panel(.06 * S, .02 * S, .03 * S, ledMat, hp.x + .07 * S, hp.y - .1 * S, dz + .06 * S);
   }
 
   ring.scale.setScalar(Math.max(1, baseW / 1.4));
 }
 
-/* ---------- Komano (prozedural) ---------- */
+/* ---------- Komano (Ersatzfigur) ---------- */
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function mk(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, parent) {
@@ -843,18 +844,19 @@ function buildKomano() {
   figRoot = new THREE.Group();
   figRoot.name = 'Komano';
 
-  /* Messpunkte: Oberschenkel vor, Unterschenkel zurück, Füße hinten */
   fluidAnchor = joint('hips', 0, 0, 0);
   bones.spine = joint('spine', 0, .13, .01);
   rBones.chest.push(joint('chest', 0, .29, .005));
   joint('neck', 0, .35, .01);
   rBones.head = joint('head', 0, .52, .012); bones.head = rBones.head;
+
   const hipsL = V3(-.085, -.01, .02), hipsR = V3(.085, -.01, .02);
-  const kneeL = V3(-.1, .035, .34), kneeR = V3(.1, .035, .34);
-  const ankL = V3(-.1, -.33, -.02), ankR = V3(.1, -.33, -.02);
+  const kneeL = V3(-.1, .03, .32), kneeR = V3(.1, .03, .32);
+  const ankL = V3(-.1, -.34, -.1), ankR = V3(.1, -.34, -.1);
   const shL = V3(-.14, .325, 0), shR = V3(.14, .325, 0);
   const elL = V3(-.185, .1, -.01), elR = V3(.185, .1, -.01);
   const wrL = V3(-.2, -.155, .012), wrR = V3(.2, -.155, .012);
+
   rBones.thigh.push(joint('thighL', hipsL.x, hipsL.y, hipsL.z), joint('thighR', hipsR.x, hipsR.y, hipsR.z));
   rBones.calf.push(joint('calfL', kneeL.x, kneeL.y, kneeL.z), joint('calfR', kneeR.x, kneeR.y, kneeR.z));
   rBones.ankle.push(joint('ankleL', ankL.x, ankL.y, ankL.z), joint('ankleR', ankR.x, ankR.y, ankR.z));
@@ -918,12 +920,12 @@ function buildKomano() {
     mk(new THREE.SphereGeometry(.013, 12, 10), eyeIris, s * .034, .007, .077, 0, 0, 0, 1, 1.25, .42, H);
     mk(new THREE.SphereGeometry(.0062, 8, 8), eyeDark, s * .034, .007, .081, 0, 0, 0, 1, 1.2, .4, H);
     mk(new THREE.SphereGeometry(.0045, 6, 6), eyeGlow, s * .039, .015, .083, 0, 0, 0, 1, 1, .5, H);
-    mk(new THREE.BoxGeometry(.04, .0075, .006), hairDark, s * .036, .038, .072, 0, 0, s * .2, 1, 1, 1, H);
+    mk(new THREE.BoxGeometry(.04, .0075, .006), hairDeep, s * .036, .038, .072, 0, 0, s * .2, 1, 1, 1, H);
   });
   mk(new THREE.ConeGeometry(.0085, .019, 4), skinDeep, 0, -.014, .085, Math.PI / 2, 0, 0, 1, 1, .8, H);
   mk(new THREE.BoxGeometry(.02, .0055, .004), tipMat, 0, -.045, .079, 0, 0, 0, 1, 1, 1, H);
 
-  /* Haare (blau mit heller Strähne) */
+  /* Haare */
   mk(new THREE.SphereGeometry(.092, 20, 14, 0, Math.PI * 2, 0, Math.PI * .58), hairMat,
     0, .006, -.008, -.05, 0, 0, 1.02, 1.06, 1.03, H);
   ball(V3(0, -.028, -.028), .086, hairDeep, .98, .95, 1.02, H);
@@ -944,14 +946,14 @@ function buildKomano() {
   spike(0, .05, .075, .11, .02, hairLight, 2.45, 0, 0, H);
   spike(0, .062, .06, .12, .017, hairLight, 2.2, 0, 0, H);
 
-  /* Wolfsohren */
+  /* Ohren */
   [-1, 1].forEach(s => {
     spike(s * .048, .082, -.004, .125, .03, hairDeep, -.18, 0, -s * .3, H);
     spike(s * .049, .078, .01, .085, .017, tipMat, -.18, 0, -s * .3, H);
     for (let i = 0; i < 3; i++) spike(s * .048 + (i - 1) * .009, .075, .016, .032, .005, tailTip, -.4, 0, -s * .3, H);
   });
 
-  /* Halbmaske + Halsband */
+  /* Maske + Halsband */
   mk(new THREE.SphereGeometry(.062, 18, 12, 0, Math.PI * 2, Math.PI * .42, Math.PI * .3), shirtMat, 0, -.03, .026, 0, 0, 0, 1.05, 1, .95, H);
   mk(new THREE.TorusGeometry(.052, .012, 8, 20), goldBit, 0, -.086, 0, Math.PI / 2, 0, 0, 1, 1, .9, H);
   mk(new THREE.BoxGeometry(.03, .016, .012), navyDark, 0, -.086, .05);
@@ -986,16 +988,16 @@ function buildKomano() {
     tube(hip, kn, .082, .064, pantsMat, dress.bottom);
     ball(kn, .066, pantsDark);
     tube(kn, an, .064, .042, pantsMat, dress.bottom);
-    dress.bottom.push(mk(new THREE.BoxGeometry(.022, .085, .075), pantsDark, s * .162, -.05, .19, 0, 0, s * .08));
-    dress.bottom.push(mk(new THREE.BoxGeometry(.026, .018, .08), pantsMat, s * .164, -.006, .19, 0, 0, s * .08));
-    dress.bottom.push(mk(new THREE.BoxGeometry(.09, .026, .07), navyDark, s * .1, .02, .2, 0, 0, 0));
+    dress.bottom.push(mk(new THREE.BoxGeometry(.022, .085, .075), pantsDark, s * .162, -.04, .16, 0, 0, s * .08));
+    dress.bottom.push(mk(new THREE.BoxGeometry(.026, .018, .08), pantsMat, s * .164, .006, .16, 0, 0, s * .08));
+    dress.bottom.push(mk(new THREE.BoxGeometry(.09, .026, .07), navyDark, s * .1, .012, .18, 0, 0, 0));
     dress.bottom.push(mk(new THREE.TorusGeometry(.046, .01, 6, 16), pantsDark, an.x, an.y + .015, an.z, Math.PI / 2));
   });
 
   /* Socken */
   [ankL, ankR].forEach(p => {
     tube(V3(p.x, p.y, p.z), V3(p.x, p.y + .1, p.z + .004), .044, .044, sockMat, dress.socks);
-    ball(V3(p.x, p.y - .012, p.z - .05), .036, sockMat, .95, .8, 1.35, dress.socks[dress.socks.length - 1] ? null : null);
+    dress.socks.push(ball(V3(p.x, p.y - .012, p.z - .05), .036, sockMat, .95, .8, 1.35));
   });
 
   /* Sneaker */
@@ -1012,16 +1014,14 @@ function buildKomano() {
     dress.shoes.push(mk(new THREE.BoxGeometry(.086, .012, .04), shoeDark, x, y + .05, z - .015));
   });
 
-  /* Shirt mit freiem Bauch */
-  const shirt = mk(new THREE.CylinderGeometry(.128, .126, .2, 20, 1, true), shirtMat, 0, .245, .008, 0, 0, 0, 1.16, 1, .86);
-  dress.top.push(shirt);
+  /* Shirt */
+  dress.top.push(mk(new THREE.CylinderGeometry(.128, .126, .2, 20, 1, true), shirtMat, 0, .245, .008, 0, 0, 0, 1.16, 1, .86));
   dress.top.push(mk(new THREE.TorusGeometry(.128, .008, 6, 22), shirtMat, 0, .345, .008, Math.PI / 2, 0, 0, 1.16, 1, .86));
   dress.top.push(mk(new THREE.TorusGeometry(.126, .007, 6, 22), shirtMat, 0, .146, .008, Math.PI / 2, 0, 0, 1.16, 1, .86));
 
   /* Jacke */
-  const jacket = mk(new THREE.CylinderGeometry(.152, .16, .36, 24, 1, true, .62, Math.PI * 2 - 1.24), jacketMat,
-    0, .215, .004, 0, 0, 0, 1, 1, .82);
-  dress.top.push(jacket);
+  dress.top.push(mk(new THREE.CylinderGeometry(.152, .16, .36, 24, 1, true, .62, Math.PI * 2 - 1.24), jacketMat,
+    0, .215, .004, 0, 0, 0, 1, 1, .82));
   dress.top.push(mk(new THREE.TorusGeometry(.158, .012, 6, 26), jacketTrim, 0, .06, .004, Math.PI / 2, 0, 0, 1, 1, .82));
   dress.top.push(mk(new THREE.CylinderGeometry(.155, .162, .05, 24, 1, true, .62, Math.PI * 2 - 1.24), jacketLite,
     0, .37, .004, 0, 0, 0, 1, 1, .82));
@@ -1033,7 +1033,7 @@ function buildKomano() {
   });
   for (let i = 0; i < 3; i++) dress.top.push(mk(new THREE.SphereGeometry(.0075, 8, 8), steelMat, .062, .2 + i * .052, .115));
 
-  /* Ärmel + Handschuhe */
+  /* Ärmel */
   [[shL, elL, wrL, -1], [shR, elR, wrR, 1]].forEach(([sh, el, wr, s]) => {
     ball(sh, .056, jacketMat, 1, 1, .95);
     tube(sh, el, .052, .043, jacketMat, dress.top);
@@ -1060,8 +1060,8 @@ function rotateWorld(bone, axis, angle) {
 }
 function poseSeated() {
   const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
-  rBones.thigh.forEach(b => rotateWorld(b, X, -1.45));
-  rBones.calf.forEach(b => rotateWorld(b, X, 1.78));
+  rBones.thigh.forEach(b => rotateWorld(b, X, -1.5));
+  rBones.calf.forEach(b => rotateWorld(b, X, 1.9));
   const p = new THREE.Vector3();
   rBones.upperArm.forEach(b => {
     b.getWorldPosition(p);
@@ -1069,7 +1069,6 @@ function poseSeated() {
   });
   model.updateMatrixWorld(true);
 }
-
 function registerBones(m) {
   m.traverse(c => {
     if (c.isMesh) { c.frustumCulled = false; const s = classify(c.name); if (s) outfit[s].push(c); }
@@ -1098,13 +1097,7 @@ function finish(m, isGlb) {
   model.scale.setScalar(2.2 / (Math.max(size.x, size.y, size.z) || 1));
   model.updateMatrixWorld(true);
 
-  if (isGlb) {
-    registerBones(model);
-    if (!bones.head || !fluidAnchor || rBones.thigh.length < 2) {
-      model.traverse(c => { if (c.isMesh && c.material && c.material.color) c.material.color.multiplyScalar(1); });
-      poseSeated();
-    } else poseSeated();
-  }
+  if (isGlb) { registerBones(model); poseSeated(); }
   fit();
   group.add(model);
   placeZones();
@@ -1283,18 +1276,24 @@ $('title06').textContent = 'Lade Komano …';
 $('size06').textContent = 'komano.glb · HD';
 $('download06').style.width = '25%';
 
+function attempt(m, isGlb) {
+  try {
+    finish(m, isGlb);
+    report('');
+  } catch (err) {
+    report(err.message + '\n' + String(err.stack || '').split('\n').slice(1, 3).join('\n'));
+    $('title06').textContent = 'Aufbau fehlgeschlagen';
+  }
+}
+
 new GLTFLoader().load(
   MODEL,
-  g => {
-    $('download06').style.width = '100%';
-    $('amount06').textContent = '100%';
-    finish(g.scene, true);
-  },
+  g => { $('download06').style.width = '100%'; $('amount06').textContent = '100%'; attempt(g.scene, true); },
   e => { if (e.total) $('download06').style.width = Math.round(e.loaded / e.total * 90) + '%'; },
   () => {
     $('title06').textContent = 'komano.glb fehlt – Ersatzfigur wird gebaut';
     $('size06').textContent = 'Prozedural';
-    setTimeout(() => finish(buildKomano(), false), 500);
+    setTimeout(() => attempt(buildKomano(), false), 300);
   }
 );
 
@@ -1504,6 +1503,8 @@ $('openMachine').onclick = e => {
   $('machine').hidden = on;
 };
 $('foldMachine').onclick = () => { $('machine').hidden = true; $('openMachine').setAttribute('aria-pressed', false); };
+$('retry06').onclick = () => location.reload();
+$('safe06').onclick = () => { renderer.setPixelRatio(1); location.reload(); };
 $('language').onchange = e => {
   lang = e.target.value;
   document.documentElement.lang = lang;
