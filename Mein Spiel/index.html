@@ -468,18 +468,18 @@ const redMat = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5, 
 const redDark = new THREE.MeshStandardMaterial({ color: 0x6b2418, roughness: .55, metalness: .25 });
 const navyMat = new THREE.MeshStandardMaterial({ color: 0x27313d, roughness: .45, metalness: .35 });
 const navyDark = new THREE.MeshStandardMaterial({ color: 0x171e26, roughness: .5, metalness: .3 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: .9 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0xb3bbc2, roughness: .25, metalness: .9 });
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a55c, roughness: .25, metalness: .85 });
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f1316, roughness: .5 });
 const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: .95 });
 const ledMat = new THREE.MeshStandardMaterial({ color: 0xe8ff62, emissive: 0xb5d92c, emissiveIntensity: 1.7, roughness: .4 });
-const glowMat = new THREE.MeshStandardMaterial({ color: 0xffd9a8, emissive: 0xffa64d, emissiveIntensity: 1.3, roughness: .5 });
 
 /* ---------- Figur ---------- */
 const group = new THREE.Group(); scene.add(group);
-let model = null, figK = 1, pelvisY = -.55, feetY = -.95, hipW = .2, figD = .3, figW = .4;
+let model = null, figK = 1, pelvisY = -.55, feetY = -.95, hipW = .2, figD = .3, figW = .36;
 const bones = { head: null, spine: null, ears: [], jaw: null };
-const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [], foot: [] };
+const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [] };
 let fluidAnchor = null;
 const outfit = { top: [], bottom: [], shoes: [], socks: [], accessories: [] };
 const dress = { top: [], bottom: [], shoes: [], socks: [], tail: [] };
@@ -563,9 +563,9 @@ function fit() {
   model.updateMatrixWorld(true);
   pelvisY = -TORSO;
   hipW = Math.max(.18, m.hipX * figK);
+  figW = Math.max(.3, hipW * 2);
   const nb = new THREE.Box3().setFromObject(model);
   figD = Math.max(.3, nb.max.z - nb.min.z);
-  figW = Math.max(.28, nb.max.x - nb.min.x);
   const low = Math.min(...rBones.ankle.slice(0, 2).map(b => {
     const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
   }));
@@ -596,11 +596,11 @@ function placeZones() {
 const station = new THREE.Group(); scene.add(station);
 
 function panel(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.004, w), Math.max(.004, h), Math.max(.004, d)), mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); station.add(m); return m;
 }
 function cyl(r1, r2, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, seg = 14) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, Math.max(.004, h), seg), mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); station.add(m); return m;
 }
 function rod(a, b, r, mat, seg = 10) {
@@ -617,7 +617,7 @@ function cable(a, b, sag, r, mat) {
   station.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 14, r, 6, false), mat));
 }
 function vent(x, y, z, n, w, gap) {
-  for (let i = 0; i < n; i++) panel(w, .008, .012, navyDark, x, y + i * gap, z);
+  for (let i = 0; i < n; i++) panel(w, .008, .012, darkMat, x, y + i * gap, z);
 }
 function screenTex() {
   const cv = document.createElement('canvas'); cv.width = 700; cv.height = 380;
@@ -662,19 +662,19 @@ function buildStation() {
   const seatY = pelvisY - .04 * S;
   const headY = pelvisY + TORSO;
   const bodyW = figW;
-  const seatW = bodyW * .6;
+  const seatW = bodyW * .58;
 
   const tmp = new THREE.Vector3();
   const ankles = rBones.ankle.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
   const wrists = rBones.wrist.slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
   const ankleZ = ankles.length ? Math.max(...ankles.map(a => a.z)) : .35 * S;
   const frontWall = ankleZ + .2 * S;
-  const backWall = -bodyW * .62;
+  const backWall = -bodyW * .6;
   const baseFront = frontWall + .1 * S;
   const baseBack = backWall - .1 * S;
   const baseD = baseFront - baseBack, baseZ = (baseFront + baseBack) / 2;
-  const baseW = bodyW * 2.1;
-  const topY = headY + .26 * S;
+  const baseW = bodyW * 2.15;
+  const topY = headY + .34 * S;
 
   /* Grundplatte */
   panel(baseW, .1 * S, baseD, navyDark, 0, y0 + .05 * S, baseZ);
@@ -697,7 +697,7 @@ function buildStation() {
   panel(.16 * S, .06 * S, .14 * S, goldMat, 0, y0 + .16 * S, -.03 * S);
 
   /* Frontwand mit Fußdurchführungen */
-  const frontH = pelvisY - .1 * S - y0;
+  const frontH = pelvisY - .2 * S - y0;
   panel(baseW * .84, frontH, .07 * S, redMat, 0, y0 + frontH / 2, frontWall);
   panel(baseW * .7, frontH * .86, .04 * S, navyMat, 0, y0 + frontH * .48, frontWall - .05 * S);
   panel(baseW * .86, .03 * S, .11 * S, goldMat, 0, y0 + frontH, frontWall);
@@ -713,11 +713,11 @@ function buildStation() {
   });
 
   /* Konsole mit Bildschirm */
-  const consY = y0 + frontH + .06 * S;
-  const consH = pelvisY - .06 * S - consY;
+  const consY = y0 + frontH + .02 * S;
+  const consH = Math.max(.05, pelvisY - .05 * S - consY);
   panel(baseW * .62, consH, .1 * S, navyMat, 0, consY + consH / 2, frontWall + .02 * S);
-  panel(baseW * .64, .04 * S, .12 * S, goldMat, 0, consY + consH, frontWall + .02 * S);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(baseW * .5, consH * .8), new THREE.MeshBasicMaterial({ map: screenTex() }));
+  panel(baseW * .64, .035 * S, .12 * S, goldMat, 0, consY + consH, frontWall + .02 * S);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(baseW * .5, consH * .82), new THREE.MeshBasicMaterial({ map: screenTex() }));
   scr.position.set(0, consY + consH * .5, frontWall + .075 * S); station.add(scr);
   panel(.1 * S, .1 * S, .1 * S, redMat, 0, consY + .05 * S, frontWall + .03 * S);
 
@@ -793,7 +793,7 @@ function buildStation() {
   /* Masturbator */
   if (fluidAnchor) {
     const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const dz = frontWall + .04 * S;
+    const dz = frontWall + .08 * S;
     rod(new THREE.Vector3(hp.x, hp.y - .13 * S, frontWall - .02 * S), new THREE.Vector3(hp.x, hp.y - .1 * S, dz), .013 * S, steelMat);
     const dev = new THREE.Mesh(new THREE.CylinderGeometry(.064 * S, .052 * S, .26 * S, 20), navyMat);
     dev.position.set(hp.x, hp.y - .1 * S, dz + .1 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
