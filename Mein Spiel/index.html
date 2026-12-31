@@ -1,421 +1,141 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Catcher · Redoubt 07</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catcher</title>
 <style>
-* { box-sizing: border-box; }
-:root { color-scheme: dark; --lime: #effb45; --amber: #ffcf82; --ink: #fafbf6; --dim: #d3d9da;
-  --line: #ffffff26; --sky: #465361; --floor: #111821; --glass: rgb(24 30 33 / 78%);
-  --edge: clamp(14px,1.55vw,34px); --left: max(var(--edge),env(safe-area-inset-left));
-  --right: max(var(--edge),env(safe-area-inset-right)); --top: max(var(--edge),env(safe-area-inset-top));
-  --bottom: max(var(--edge),env(safe-area-inset-bottom)); --side: clamp(304px,20.6vw,336px);
-  --pad: 14px; --row: 40px; --dock: 44px; --low: var(--bottom);
-  --studio: linear-gradient(180deg,#c9cacc 0%,#e1e1e2 34%,#eeeef0 60.6%,#efeff0 63.2%,#dcddde 67%,#bebfc1 72%,#b0b2b4 80%,#a4a6a8 100%); }
-html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #111721; color: var(--ink);
-  font: 14px/1.4 "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
-button, select, input { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-button { background: none; border: 0; padding: 0; display: inline-flex; align-items: center;
-  justify-content: center; gap: 7px; font-weight: 600; font-size: 13px; border-radius: 2px; }
-:focus-visible { outline: 2px solid var(--lime); }
-:disabled { cursor: default; }
-svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7;
-  stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
-[hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0d0f14; color:#e8ecf4;
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  #stage { position:fixed; inset:0; }
+  canvas { display:block; }
 
-#workspace { position: fixed; inset: 0; isolation: isolate; overflow: hidden;
-  background: radial-gradient(ellipse farthest-side at 49% 45%, var(--sky), var(--floor) 123%); }
-.bright #workspace { background: var(--studio); }
-#stage { position: absolute; inset: 0; cursor: grab; touch-action: none; outline: none; }
-#stage.drag { cursor: grabbing; }
-#stage canvas { display: block; width: 100% !important; height: 100% !important; }
+  #bootErr { position:fixed; inset:0; display:none; place-items:center; z-index:99;
+    background:rgba(10,12,18,.94); padding:32px; font-family:ui-monospace, monospace;
+    font-size:13px; color:#ffb4b4; white-space:pre-wrap; line-height:1.5; }
+  #bootErr.on { display:grid; }
 
-#hud { position: fixed; inset: 0; pointer-events: none; }
-#hud > * { position: absolute; pointer-events: auto; }
-.glass, #start, #toast, #resetHint { background: var(--glass); backdrop-filter: blur(18px) saturate(.75);
-  border: 1px solid #ffffff30; border-radius: 3px; box-shadow: 0 3px 10px #0c121817; }
-.panel.glass, #readout { background: linear-gradient(113deg, #252b2fd6, #14191dbf); border-top-color: #ffffff58; }
+  #hud { position:fixed; top:0; left:0; right:0; height:52px; display:flex; align-items:center;
+    gap:14px; padding:0 16px; background:linear-gradient(#0f131bdd,#0f131b00); z-index:20;
+    pointer-events:none; }
+  #hud .brand { font-weight:700; letter-spacing:.16em; font-size:12px; color:#8fa4c8; }
+  #hud .bar { flex:1; height:6px; border-radius:3px; background:#1c2331; overflow:hidden; }
+  #hud .bar i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#4fd1a5,#f2c14e,#ef6b6b);
+    transition:width .25s; }
+  #hud .meters { display:flex; gap:12px; font-size:11px; color:#7f8ea8; }
+  #hud button { pointer-events:auto; }
 
-#toast { left: 50%; transform: translateX(-50%); padding: 12px 18px; text-align: center;
-  pointer-events: none; width: max-content; max-width: 90%; z-index: 8; font-size: 13px; display: none; }
-#toast.on { display: block; }
-#toast { bottom: calc(var(--low) + 54px); }
+  button { font:inherit; font-size:12px; padding:7px 12px; border-radius:8px; cursor:pointer;
+    border:1px solid #2b3446; background:#182030; color:#dbe4f2; transition:.15s; }
+  button:hover { background:#222c40; border-color:#3d4a63; }
+  button.on { background:#2a4a3c; border-color:#4fd1a5; color:#c9ffe9; }
+  button.ghost { background:transparent; }
 
-#readout, #machine, #actionDock { left: var(--left); }
-#tools, #config, #quick { right: var(--right); }
-#readout, #tools { top: var(--top); }
-#actionDock, #quick { bottom: var(--low); }
-#readout, .panel { width: var(--side); padding: 12px var(--pad); }
-#readout { padding-bottom: 0; z-index: 2; }
+  #toolbar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:20;
+    display:flex; gap:8px; padding:8px; border-radius:14px; background:#121822dd;
+    border:1px solid #232c3d; backdrop-filter:blur(8px); }
+  #toolbar .tool { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:64px;
+    padding:8px 6px; border-radius:10px; border:1px solid transparent; background:#182030; cursor:pointer;
+    font-size:10px; color:#93a3bd; }
+  #toolbar .tool .ic { font-size:17px; }
+  #toolbar .tool.on { border-color:#4fd1a5; background:#1d3a31; color:#c9ffe9; }
 
-.gauge { --accent: #ffabb7; }
-.gauge.gold { --accent: var(--amber); margin-top: 12px; }
-.level, #collectorBar { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
-.level > span { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 650; white-space: nowrap; }
-.gauge svg { width: 16px; height: 16px; stroke-width: 2; }
-.gauge svg, .gauge output { color: var(--accent); }
-.gauge output { font: 700 17px/1.1 Consolas, monospace; min-width: 44px; text-align: right; }
-.gauge small { margin-left: auto; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gauge small b { font-weight: 500; }
-.flow-lock { flex: 0 0 auto; width: 28px; height: 24px; margin-block: -3px; color: #ebeeee;
-  background: #10171c54; border: 1px solid #ffffff40; }
-.flow-lock svg { stroke-width: 2.1; }
-#infinitePulse svg { width: 19px; height: 19px; stroke-width: 2.45; }
-#infinitePulse[aria-checked="true"] { background: #f8fbfa; box-shadow: 0 0 8px #dbf5ff55; }
-.flow-lock[aria-checked="true"] { background: var(--lime); color: #1a211a; border-color: transparent; }
-.gold .flow-lock[aria-checked="true"] { background: #ffe261; }
-.flow-lock[aria-checked="true"] .open, .flow-lock[aria-checked="false"] .shut { display: none; }
-.gauge:has(.flow-lock:not(#infinitePulse)[aria-checked="true"]) .track i {
-  background-image: repeating-linear-gradient(120deg, transparent 0 5px, #20212655 5px 7px); }
-.track { height: 4px; background: #0d121866; overflow: hidden; margin-top: 5px; }
-.track i { display: block; width: 100%; height: 100%; background: var(--accent);
-  transform: scaleX(0); transform-origin: left center; }
-.gauge.active .track { outline: 1px solid #ffffff37; }
-#playbar { margin: 12px calc(var(--pad) * -1) 0; padding: 3px 4px; border-top: 1px solid var(--line); gap: 7px; }
-#playbar button { height: 30px; font-size: 12px; color: #f2f5f5; }
-#playbar svg { height: 15px; width: 15px; }
-#playbar::before { content: ""; order: 1; background: var(--line); align-self: center; height: 13px; width: 1px; }
-#playbar #resetStats { order: 2; }
-#playbar #resetStats.confirm { background: #ffbb92; color: #29211f; }
-#resetHint { position: absolute; top: calc(100% + 6px); left: 0; width: 100%; background: #24292bfa;
-  color: #ffdbb8; margin: 0; padding: 10px 12px; font-size: 13px; pointer-events: none; }
+  #startWin, #settingsWin { position:fixed; inset:0; z-index:40; display:grid; place-items:center;
+    background:rgba(8,10,15,.86); backdrop-filter:blur(6px); }
+  #settingsWin { display:none; }
+  .card { width:min(560px,92vw); max-height:86vh; overflow:auto; background:#111722;
+    border:1px solid #26303f; border-radius:16px; padding:22px; }
+  .card h2 { margin:0 0 4px; font-size:18px; }
+  .card p.sub { margin:0 0 18px; font-size:12px; color:#8291a8; line-height:1.5; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .figs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:6px;
+    max-height:230px; overflow:auto; margin-bottom:16px; }
+  .figs button { text-align:left; font-size:11px; padding:8px; }
+  .figs button.sel { border-color:#4fd1a5; background:#1d3a31; }
 
-#tools { pointer-events: none; gap: 5px; align-items: flex-end; flex-direction: column; }
-#tools .toolstrip { pointer-events: auto; }
-.toolstrip, #quick, #views, .dock { display: flex; align-items: stretch; }
-.toolstrip, #quick, #views { padding: 4px; gap: 3px; min-height: var(--dock); }
-.dock button { flex: 1 1 0; white-space: nowrap; }
-.icon { min-width: 37px; }
-#orbit { padding: 0 8px; }
-#sound[aria-pressed="false"] .quiet, #sound[aria-pressed="true"] .audible { display: none; }
-#sound[aria-pressed="true"], #orbit[aria-pressed="true"] { color: var(--lime); background: #ffffff12; }
-#feedToggle, #focus { font-size: 12px; gap: 6px; padding-inline: 8px; white-space: nowrap; }
-#feedToggle[aria-pressed="true"] { color: var(--lime); background: #f4ff4015; }
-#feedBox { position: relative; width: 300px; aspect-ratio: 16/9; overflow: hidden;
-  background: linear-gradient(#b4bac0, #858a8e); border: 2px solid #272e32; border-radius: 3px; pointer-events: none; }
-body:not(.bright) #feedBox { background: linear-gradient(var(--sky), var(--floor)); }
-#feedCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#feedLabel { position: absolute; left: 7px; top: 7px; display: flex; gap: 5px; align-items: center;
-  padding: 2px 6px; color: #fff; font-size: 11px; background: #191e22c9; letter-spacing: .04em; }
-#feedLabel::before { content: ""; width: 5px; height: 5px; background: var(--lime); }
+  #toast { position:fixed; left:50%; top:64px; transform:translate(-50%,-12px); z-index:60;
+    padding:9px 15px; border-radius:10px; background:#1a2333ee; border:1px solid #33405a;
+    font-size:12px; opacity:0; pointer-events:none; transition:.25s; }
+  #toast.on { opacity:1; transform:translate(-50%,0); }
 
-#quick { width: var(--side); }
-#quick button { font-size: 12px; }
-#quick button[aria-pressed="true"] { color: var(--lime); background: #f4ff4015; box-shadow: inset 0 2px var(--lime); }
-#views { bottom: var(--bottom); left: 50%; transform: translateX(-50%);
-  width: min(684px, calc(100% - var(--side) * 2 - 120px)); white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
-#views i { height: 15px; width: 1px; flex: 0 0 auto; align-self: center; background: #ffffff40; margin: 0 3px; }
-#views button { flex: 1 0 auto; font-size: clamp(11px,1vw,13px); font-weight: 500; padding: 0 3px; }
-#views button[aria-pressed="true"], .multi button[aria-pressed="true"] { color: #171c1d; font-weight: 700; background: var(--lime); }
-
-#actionDock { display: flex; gap: 9px; width: var(--side); }
-#openMachine { flex: .63 1 0; white-space: nowrap; min-height: var(--dock); padding: 0 6px; gap: 8px; }
-#openMachine[aria-pressed="true"] { color: var(--lime); box-shadow: inset 0 2px var(--lime); }
-#actor { flex: 1 1 0; padding: 0 10px; gap: 9px; min-width: 128px; border: 1px solid var(--lime);
-  color: var(--lime); font-size: 13px; white-space: nowrap; background: #242a24ed; }
-#actor span { white-space: nowrap; }
-#actor[aria-checked="true"] { background: var(--lime); color: #1a211b; }
-
-.panel { --ceiling: calc(var(--top) + 160px); --base: calc(var(--low) + var(--dock) + 5px);
-  bottom: var(--base); max-height: calc(100% - var(--ceiling) - var(--base)); overflow: auto;
-  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a3b0ae66 transparent; }
-#machine { padding-top: 0; }
-#config { padding-top: 0; --ceiling: calc(var(--top) + var(--dock) + 12px); }
-h2, .level, .row, .lang { display: flex; align-items: center; }
-h2 { margin: 0; gap: 9px; font-size: 14px; font-weight: 650; letter-spacing: .035em; }
-h2 svg, .lang svg { color: var(--lime); }
-.panel section:not(#gear) > h2 { min-height: 42px; border-bottom: 1px solid #ffffff36;
-  margin: 0 calc(-1 * var(--pad)) 3px; padding: 0 var(--pad); background: #ffffff08; position: relative; }
-.panel section:not(#gear) > h2::before { content: ""; position: absolute; left: 0; width: 3px; height: 17px; background: var(--lime); }
-#config.panel section > h2 { padding-right: 52px; }
-h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
-  background: repeating-linear-gradient(90deg, #ffffff44 0 3px, transparent 3px 6px); }
-.fold { color: var(--dim); height: 32px; width: 32px; }
-#foldMachine { margin-right: -8px; }
-#collapse { position: absolute; top: 5px; right: 6px; color: var(--lime); }
-
-#hands { --label: 7em; }
-#wardrobe { --label: 4em; }
-.panel .switch { width: 100%; min-height: var(--row); justify-content: flex-start; gap: 9px;
-  text-align: left; border-radius: 0; }
-.panel .switch > span { min-width: var(--label); white-space: nowrap; }
-.switch small { order: 2; color: var(--dim); font-weight: 400; font-size: 12px; line-height: 1.25; }
-.switch::after { content: ""; order: 1; flex: 0 0 auto; border: 1px solid #ffffff47; width: 33px; height: 16px;
-  background: linear-gradient(#e3e8e9 0 0) 2px center/12px 12px no-repeat #10171969; border-radius: 2px; }
-.switch[aria-checked="true"]::after { background: linear-gradient(#24281d 0 0) right 2px center/12px 12px no-repeat var(--lime);
-  border-color: var(--lime); }
-.switch[aria-checked="true"] span { color: var(--lime); }
-.switch:disabled { color: #b9c1c2; }
-.switch:disabled::after { opacity: .48; }
-
-#back, #shoe, #collect, #blind, #torn, #lower, #lower + .row, .lang { border-top: 1px solid var(--line); }
-#collectorBar, #wearStep { font-size: 12px; color: var(--dim); margin: 1px 0 9px; }
-#collectorBar { flex-wrap: wrap; gap: 4px; }
-#collectorBar .track { width: 100%; margin: 0; height: 3px; }
-#catchMl { font: 12px Consolas, monospace; color: var(--amber); }
-#wearStep:empty { display: none; }
-.row, .lang { gap: 9px; font-size: 13px; font-weight: 600; min-height: var(--row); margin: 5px 0; }
-.row > span { min-width: 3em; }
-.multi { display: flex; flex: 1 1 0; padding: 2px; gap: 2px; background: #080e124d;
-  border: 1px solid #ffffff14; border-radius: 3px; min-width: 0; }
-.multi button { font-size: 12px; font-weight: 500; flex: 1 1 0; white-space: nowrap;
-  min-height: calc(var(--row) - 10px); padding: 0 2px; color: #f2f3f2; }
-#touchRow, #soleRow { margin: 0 0 6px; }
-#soleTools button:first-child { flex: .65 1 0; }
-#soleTools button:last-child { flex: 1.22 1 0; }
-#soleTools button:disabled { opacity: .36; cursor: not-allowed; }
-#lower + .row, .lang { padding-top: 9px; }
-
-#pullBox { display: grid; gap: 5px; padding: 3px 0 9px; }
-#pullBox label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--dim); }
-#pullBox input { accent-color: var(--lime); min-width: 0; flex: 1 1 0; height: 22px; }
-#pullBox output { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
-#pullAll { min-height: 30px; font-size: 12px; background: #ffffff19; }
-#pullAll:disabled { opacity: .55; }
-
-.primary { position: relative; width: 100%; min-height: 37px; gap: 9px; color: #1a1e19;
-  background: var(--lime); font-size: 14px; letter-spacing: .05em; font-weight: 700;
-  clip-path: polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%); }
-.primary::after { content: ""; position: absolute; right: 14px; height: 12px; width: 21px; transform: skewX(-32deg);
-  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px); opacity: .32; }
-.primary svg { width: 15px; height: 15px; }
-.primary.running { background: #ffbf8d; }
-
-#lighting { margin-top: 12px; }
-#lighting i { display: inline-block; width: 11px; height: 11px; border: 1px solid #151b2155;
-  background: #d8e1df; border-radius: 50%; }
-#lighting button:nth-child(2) i { background: #ffc28a; }
-#lighting button:nth-child(3) i { background: #a0ccff; }
-.lang select { margin-left: auto; background: #2b3439; border: 1px solid #ffffff38; border-radius: 2px;
-  padding: 4px 7px; font-size: 13px; min-width: 55%; height: 33px; }
-
-#figure { width: 100%; margin: 8px 0 4px; background: #2b3439; border: 1px solid #ffffff38;
-  border-radius: 2px; padding: 5px 8px; font-size: 13px; height: 34px; }
-#figHint { margin: 0 0 12px; font-size: 11px; color: var(--dim); }
-#figHint.warn { color: var(--amber); }
-
-#gear { padding: 12px 0 10px; border-top: 1px solid var(--line); }
-#gear h2 { font-size: 13px; line-height: 19px; letter-spacing: 0; gap: 7px; }
-#gear h2 svg { width: 16px; height: 16px; }
-#gear output { margin-left: auto; color: var(--lime); font-size: 13px; }
-#gear.locked output { font-weight: 400; font-size: 12px; }
-#gear.locked h2, #gear.locked svg, #gear.locked output { color: var(--dim); }
-#slide { appearance: none; display: block; width: 100%; height: 26px; margin: 0; background: none;
-  touch-action: pan-y; --level: 0%; --rail: linear-gradient(to right, var(--lime) var(--level), #ffffff47 var(--level)); }
-#slide::-webkit-slider-runnable-track { height: 4px; background: var(--rail); }
-#slide::-webkit-slider-thumb { appearance: none; width: 12px; height: 16px; margin-top: -6px;
-  background: var(--lime); border: 2px solid #252b2e; }
-#slide:disabled { opacity: .6; filter: grayscale(1); }
-#stops { display: flex; justify-content: space-between; margin-top: -3px; }
-#stops i { width: 12px; height: 4px; background: linear-gradient(90deg, transparent 5px, #c2c8ca 5px, #c2c8ca 6px, transparent 6px); }
-
-#start { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 9;
-  width: min(366px, 90vw); max-height: 90dvh; overflow: auto; text-align: left; padding: 21px 22px;
-  background: #151d24ee; border-radius: 5px; }
-#start .top06, #start .row06 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#start .top06 { font: 700 11px/1.3 "Segoe UI", sans-serif; letter-spacing: .16em; color: #d3d9da; }
-#start #amount06 { letter-spacing: 0; color: var(--lime); font: 700 14px/1 Consolas, monospace; }
-#start h1 { margin: 12px 0; font: 600 18px/1.35 "Segoe UI", sans-serif; }
-#start .rail06 { height: 4px; overflow: hidden; border-radius: 2px; background: #ffffff20; }
-#download06 { height: 100%; width: 0; background: var(--lime); transition: width .15s; }
-#start .row06 { margin-top: 9px; color: var(--dim); font-size: 12px; }
-#start button { padding: 0 12px; min-height: 36px; color: var(--lime); border: 1px solid #eefb4560; }
-#start button:first-child { background: var(--lime); color: #151d24; }
-#reason06 { margin: 10px 0 0; color: #ffb8a8; font: 12px/1.4 Consolas, monospace; white-space: pre-wrap; }
-
-#dbg { display: none; position: fixed; left: 8px; bottom: 8px; z-index: 20; pointer-events: none;
-  font: 11px/1.5 Consolas, monospace; color: #9dff6a; background: #000000b8; padding: 6px 9px;
-  white-space: pre; border-radius: 3px; max-height: 60vh; overflow: hidden; }
-body.dbg #dbg { display: block; }
-
-.clean #hud > :not(#tools), .clean #tools button:not(#focus):not(#feedToggle[aria-pressed="true"]) { display: none; }
-.clean #tools .toolstrip { display: flex; opacity: .76; min-height: 36px; padding: 0; }
-
-@media (max-width: 1200px) { #quick { width: auto; } #quick button { min-width: 38px; } #quick span, #views i { display: none; } }
-@media (max-width: 960px) { #views { width: min(620px, calc(100% - 60px)); gap: 1px; } }
-@media (max-height: 680px) { :root { --edge: 12px; --row: 34px; --dock: 39px; } }
+  #dbg { position:fixed; left:12px; top:60px; z-index:30; display:none; font:11px/1.5 ui-monospace,monospace;
+    color:#9ff0c8; background:#0b1018cc; border:1px solid #1e2a38; border-radius:8px; padding:8px 10px;
+    max-height:60vh; overflow:auto; white-space:pre; }
+  #dbg.on { display:block; }
 </style>
+</head>
+<body data-booted="0">
+
+<div id="bootErr"></div>
+<div id="stage"></div>
+
+<header id="hud">
+  <span class="brand">CATCHER</span>
+  <div class="bar"><i id="pleBar"></i></div>
+  <div class="meters"><span id="stamTxt">100</span><span id="sockTxt">2/2</span></div>
+  <button id="btnSettings" data-t="settings">Einstellungen</button>
+  <button id="btnStop" data-t="stop" class="ghost">Stopp</button>
+</header>
+
+<div id="toolbar">
+  <div class="tool on" data-tool="fingers"><span class="ic">✋</span><span data-t="tFingers">Finger</span></div>
+  <div class="tool" data-tool="feather"><span class="ic">🪶</span><span data-t="tFeather">Feder</span></div>
+  <div class="tool" data-tool="brush"><span class="ic">🖌</span><span data-t="tBrush">Bürste</span></div>
+  <div class="tool" data-tool="ebrush"><span class="ic">⚡</span><span data-t="tEbrush">E-Brush</span></div>
+  <div class="tool" data-tool="oil"><span class="ic">🧴</span><span data-t="tOil">Öl</span></div>
+</div>
+
+<div id="startWin">
+  <div class="card">
+    <h2 data-t="title">Catcher</h2>
+    <p class="sub" data-t="intro">Figur wählen, Start drücken. Die Arme greifen die Socken, die Tentakel übernehmen danach.</p>
+    <div class="row">
+      <button id="btnStart" data-t="start">Start</button>
+      <button id="btnLang">EN</button>
+      <button id="btnDbg" class="ghost">Debug</button>
+    </div>
+    <div class="figs" id="figList"></div>
+    <p class="sub" id="loadTxt">0.0 / 0.0 MB</p>
+  </div>
+</div>
+
+<div id="settingsWin">
+  <div class="card">
+    <h2 data-t="settings">Einstellungen</h2>
+    <div class="row">
+      <button id="btnMist" class="on" data-t="mist">Dampf</button>
+      <button id="btnSocks" class="on" data-t="socks">Socken</button>
+      <button id="btnSpeed" data-t="speed">Tempo</button>
+    </div>
+    <div class="figs" id="figList2"></div>
+    <div class="row"><button id="btnClose" data-t="close">Schließen</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="dbg"></div>
+
 <script>
-(function () {
-  function note(msg) {
-    var r = document.getElementById('reason06');
-    if (!r) return;
-    r.textContent = (r.textContent ? r.textContent + '\n' : '') + msg;
+(function(){
+  var box = document.getElementById('bootErr');
+  function show(msg){
+    box.textContent = 'Fehler:\n' + msg;
+    box.classList.add('on');
   }
-  window.addEventListener('error', function (e) {
-    if (e.filename && /three|jsdelivr/.test(e.filename)) { note('CDN: ' + (e.message || 'Modul nicht ladbar')); return; }
-    note('FEHLER: ' + (e.message || 'unbekannt') + ' · Zeile ' + (e.lineno || '?'));
-  }, true);
-  window.addEventListener('unhandledrejection', function (e) {
-    note('PROMISE: ' + ((e.reason && e.reason.message) || e.reason));
+  window.addEventListener('error', function(e){
+    show((e.message||'unbekannt') + '\n' + (e.filename||'') + ':' + (e.lineno||0));
   });
-  setTimeout(function () {
-    if (document.body.dataset.booted === '1') return;
-    var h = document.getElementById('title06');
-    if (h) h.textContent = 'Modul nicht gestartet';
-    note('Das Skript wurde nie ausgeführt — Syntaxfehler oder blockierter CDN-Import. Konsole mit F12 öffnen.');
+  window.addEventListener('unhandledrejection', function(e){
+    show('Promise: ' + ((e.reason && (e.reason.stack||e.reason.message)) || e.reason));
+  });
+  setTimeout(function(){
+    if (document.body.dataset.booted !== '1' && !box.classList.contains('on')) {
+      show('Modul nicht gestartet (4s Timeout).');
+    }
   }, 4000);
 })();
 </script>
-</head>
-<body class="bright">
-<main id="workspace">
-<div id="stage" tabindex="0" aria-label="Ziehen zum Drehen, Rad zum Zoomen"></div>
-
-<div id="start">
-  <div class="top06"><span>CATCHER &nbsp;/&nbsp; 07</span><span id="amount06">0%</span></div>
-  <h1 id="title06" role="status">Lade Catcher …</h1>
-  <div class="rail06"><div id="download06"></div></div>
-  <div class="row06"><span id="size06">0.0 / 0.0 MB</span><span id="mode06">HD</span></div>
-  <p id="reason06"></p>
-  <div class="buttons06" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px;">
-    <button type="button" id="retry06" data-t="retry">Erneut versuchen</button>
-    <button type="button" id="safe06" data-t="lowGfx">Niedrige Grafik</button>
-  </div>
-</div>
-</main>
-
-<div id="hud">
-  <div id="readout" class="glass">
-    <div id="pleasureGauge" class="gauge">
-      <div class="level">
-        <span><svg viewBox="0 0 24 24"><path d="M12 20.5 4.4 13C-2 5 7.3.6 12 6.9 16.7.6 26 5 19.6 13Z"></path></svg><span data-t="pleasure">Pleasure</span></span>
-        <small><b id="semenMl">0.0</b> mL · <b id="semenCount">0</b>×</small>
-        <output id="amount">0%</output>
-        <button class="flow-lock" id="lockPulse" role="switch" aria-checked="false" title="Ejakulation blockieren">
-          <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="1"></rect><path d="M12 14v3"></path>
-          <path class="open" d="M8 10V6a4 4 0 0 1 8 0"></path><path class="shut" d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></button>
-        <button class="flow-lock" id="infinitePulse" role="switch" aria-checked="false" title="Dauerhaft ejakulieren">
-          <svg viewBox="0 0 24 24"><path d="M12 12C9.6 9.2 8 7.4 5.8 7.4a4.6 4.6 0 1 0 0 9.2c2.2 0 3.8-1.8 6.2-4.6s4-4.6 6.2-4.6a4.6 4.6 0 1 1 0 9.2c-2.2 0-3.8-1.8-6.2-4.6Z"></path></svg></button>
-      </div>
-      <div class="track" id="meter"><i id="fill"></i></div>
-    </div>
-    <div id="urgeGauge" class="gauge gold">
-      <div class="level">
-        <span><svg viewBox="0 0 24 24"><path d="M12 2C9 6.6 5.3 10.1 5.3 14a6.7 6.7 0 0 0 13.4 0C18.7 10.1 15 6.6 12 2Z"></path><path d="M9 14a3 3 0 0 0 3 3"></path></svg><span data-t="urge">Urge</span></span>
-        <small><b id="urineMl">0.0</b> mL · <b id="urineCount">0</b>×</small>
-        <output id="urge">0%</output>
-        <button class="flow-lock" id="lockSpray" role="switch" aria-checked="false" title="Urin blockieren">
-          <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="1"></rect><path d="M12 14v3"></path>
-          <path class="open" d="M8 10V6a4 4 0 0 1 8 0"></path><path class="shut" d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></button>
-      </div>
-      <div class="track" id="urgeMeter"><i id="urgeFill"></i></div>
-    </div>
-    <div id="playbar" class="dock">
-      <button id="clearFlow" data-t="clean">Säubern</button>
-      <button id="resetStats" aria-describedby="resetHint" data-t="reset">Reset</button>
-    </div>
-    <p id="resetHint" hidden data-t="resetHint">Nochmal drücken setzt Szene, Einstellungen und Zähler zurück. Sprache bleibt.</p>
-  </div>
-
-  <div id="tools">
-    <div class="toolstrip glass">
-      <button id="feedToggle" aria-controls="feedBox" aria-pressed="false" title="Monitor öffnen">
-        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M5.5 10V7.5H9M15 16.5h3.5V14"></path><circle cx="12" cy="12" r="2.6"></circle></svg><span data-t="monitor">Monitor</span></button>
-      <button class="icon" id="sound" aria-pressed="false" title="Ton (M)">
-        <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"></path><path class="audible" d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.5a9 9 0 0 1 0 13"></path>
-        <path class="quiet" d="m16 9 6 6m0-6-6 6"></path></svg></button>
-      <button class="icon" id="orbit" aria-pressed="false" title="Orbit (O)">
-        <svg viewBox="0 0 24 24"><path d="M14 5.5c4.6.47 8 2.49 8 5.07 0 2.89-4.43 5.2-10 5.2S2 13.46 2 10.57C2 8.6 4.17 6.86 7.5 6"></path><path d="M4 3.5 8 6 5.7 10M12 9v3m0 6.4V21"></path></svg><span data-t="orbit">Orbit</span></button>
-      <button class="icon" id="reset" title="Kamera zurücksetzen (R)"><svg viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.4 7"></path></svg></button>
-      <button class="icon" id="focus" aria-pressed="false" title="UI ausblenden (H)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"></path></svg><span data-t="hideUi">UI</span></button>
-    </div>
-    <div id="feedBox" hidden><canvas id="feedCanvas" width="864" height="486"></canvas><span id="feedLabel" data-t="soles">Sohlen</span></div>
-  </div>
-
-  <nav id="views" class="glass" aria-label="Kamerapositionen">
-    <button data-cam="wide" aria-pressed="true" data-t="vWide">Wide</button>
-    <button data-cam="front" aria-pressed="false" data-t="vFront">Front</button>
-    <button data-cam="side" aria-pressed="false" data-t="vSide">Side</button>
-    <button data-cam="rear" aria-pressed="false" data-t="vRear">Rear</button><i></i>
-    <button data-cam="face" aria-pressed="false" data-t="vFace">Face</button>
-    <button data-cam="belly" aria-pressed="false" data-t="vBelly">Belly</button>
-    <button data-cam="pants" aria-pressed="false" data-t="vPants">Hose</button>
-    <button data-cam="feet" aria-pressed="false" data-t="vFeet">Feet</button>
-    <button data-cam="shoes" aria-pressed="false" data-t="vShoes">Shoes</button>
-    <button data-cam="toes" aria-pressed="false" data-t="vToes">Toes</button>
-    <button data-cam="top" aria-pressed="false" data-t="vTop">Top</button>
-  </nav>
-
-  <div id="quick" class="dock glass">
-    <button id="expand" aria-controls="wardrobe" aria-pressed="true" title="Kleidung"><svg viewBox="0 0 24 24"><path d="M8 4 3 6l-1 5 4 1v9h12v-9l4-1-1-5-5-2c0 4-8 4-8 0Z"></path></svg><span data-t="clothing">Kleidung</span></button>
-    <button id="sceneToggle" aria-controls="studio" aria-pressed="false" title="Einstellungen"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"></path><circle cx="9" cy="7" r="2.3"></circle><circle cx="15" cy="17" r="2.3"></circle></svg><span data-t="settings">Einstellungen</span></button>
-    <button id="export" title="Bild ohne UI speichern"><svg viewBox="0 0 24 24"><path d="M5 6h3l1.5-2h5L16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"></path><circle cx="12" cy="13" r="4"></circle></svg><span data-t="saveImage">Bild</span></button>
-  </div>
-
-  <div id="actionDock">
-    <button id="openMachine" class="glass" aria-pressed="true" title="Geräte" aria-controls="machine">
-      <svg viewBox="0 0 24 24"><path d="M4 21h12M6 20v-4l5-6-3-4 3-3 5 4 3-2 3 3-2 3m-5-4-3 5 3 4v4"></path><circle cx="10" cy="17" r="1.4"></circle></svg><span data-t="devices">Geräte</span></button>
-    <button class="switch glass" id="actor" role="switch" aria-checked="false" title="Figur einfrieren, Geräte laufen weiter">
-      <svg viewBox="0 0 24 24"><path d="M12 3 22 20H2Z"></path><path d="M10.3 11v5m3.4-5v5" stroke-width="1.9"></path></svg><span data-t="freeze">Figur einfrieren</span></button>
-  </div>
-
-  <div id="machine" class="panel glass">
-    <section id="hands">
-      <h2><svg viewBox="0 0 24 24"><path d="M4 21h12M6 20v-4l5-6-3-4 3-3 5 4 3-2 3 3-2 3m-5-4-3 5 3 4v4"></path></svg><span data-t="tickling">Kitzeln &amp; Strafe</span><i></i>
-        <button class="fold" id="foldMachine" title="Geräte ausblenden"><svg viewBox="0 0 24 24"><path d="m6 6 6 6 6-6M6 12l6 6 6-6"></path></svg></button></h2>
-      <button class="switch" id="organs" role="switch" aria-checked="true"><span data-t="organs">Tentakel &amp; Greifarme</span></button>
-      <button class="switch" id="front" role="switch" aria-checked="false" aria-controls="touchRow"><span data-t="tickleFront">Taille, Bauch &amp; Nabel</span></button>
-      <div class="row" id="touchRow"><span data-t="navel">Nabel</span>
-        <div class="multi" id="touch"><button data-touch="auto" aria-pressed="true" data-t="auto">Auto</button><button data-touch="circle" aria-pressed="false" data-t="circle">Kreis</button><button data-touch="hook" aria-pressed="false" data-t="hook">Haken</button><button data-touch="tap" aria-pressed="false" data-t="tap">Tippen</button></div></div>
-      <button class="switch" id="back" role="switch" aria-checked="false" aria-controls="soleRow" disabled><span data-t="tickleSoles">Fußsohlen kitzeln</span><small id="backHint" data-t="shoesOffFirst">Erst Schuhe aus</small></button>
-      <div class="row" id="soleRow"><div id="soleTools" class="multi">
-        <button data-sole="hand" aria-pressed="true" data-t="hand">Hand</button>
-        <button data-sole="paddle" aria-pressed="false" disabled title="Mindestens eine Socke aus" data-t="paddle">Paddle</button>
-        <button data-sole="electric" aria-pressed="false" title="Mit der Hand kombinierbar" data-t="electric">E-Bürste</button>
-      </div></div>
-      <button class="switch" id="shoe" role="switch" aria-checked="false"><span data-t="odor">Fußgeruch-Strafe</span></button>
-      <button class="switch" id="collect" role="switch" aria-checked="false"><span data-t="collect">Sperma &amp; Urin sammeln</span><small id="collectHint" data-t="clickAgainToPour">Erneut klicken zum Abfüllen</small></button>
-      <div id="collectorBar"><span id="catchStep" data-t="notPickedUp">Nicht aufgefangen</span><output id="catchMl">0.0 / 145 mL</output><div class="track"><i id="catchFill"></i></div></div>
-    </section>
-    <section id="gear" class="locked">
-      <h2><svg viewBox="0 0 24 24"><path d="M4 3v18m16-18v18M8 6h8v12H8zM11 9h2m-2 6h2"></path></svg><label for="slide" data-t="extractor">Extractor · Tempo</label><output id="gearValue" data-t="exposeFirst">Erst Schritt zeigen</output></h2>
-      <input type="range" id="slide" disabled min="0" max="3" step="1" value="0">
-      <div id="stops"><i></i><i></i><i></i><i></i></div>
-    </section>
-    <button id="all" class="primary"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z" fill="currentColor"></path></svg><span data-t="startAll">Alle Geräte starten</span></button>
-  </div>
-
-  <aside id="config" class="panel glass">
-    <button id="collapse" class="fold" title="Einstellungen schließen"><svg viewBox="0 0 24 24"><path d="m6 6 6 6 6-6M6 12l6 6 6-6"></path></svg></button>
-    <section id="figs">
-      <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.4"></circle><path d="M5 21v-2.6A4.4 4.4 0 0 1 9.4 14h5.2a4.4 4.4 0 0 1 4.4 4.4V21"></path></svg><span data-t="figure">Figur</span><i></i></h2>
-      <select id="figure"></select>
-      <p id="figHint" data-t="figHint">Wechsel räumt die alte Figur weg. Auswahl bleibt gespeichert.</p>
-    </section>
-    <section id="wardrobe">
-      <h2><svg viewBox="0 0 24 24"><path d="M8 4 3 6l-1 5 4 1v9h12v-9l4-1-1-5-5-2c0 4-8 4-8 0Z"></path></svg><span data-t="clothing">Kleidung</span><i></i></h2>
-      <div class="row"><span data-t="footwear">Fußwerk</span><div class="multi" id="footMode">
-        <button data-foot="on" aria-pressed="true" data-t="shoesOn">Schuhe an</button>
-        <button data-foot="socks" aria-pressed="false" data-t="whiteSocks">Weiße Socken</button>
-        <button data-foot="off" aria-pressed="false" data-t="socksOff">Socken aus</button></div></div>
-      <p id="wearStep" aria-live="polite"></p>
-      <div id="pullBox">
-        <label><span data-t="rightSock">Rechter Socken</span><input type="range" min="0" max="100" value="0"><output>0%</output></label>
-        <label><span data-t="leftSock">Linker Socken</span><input type="range" min="0" max="100" value="0"><output>0%</output></label>
-        <button id="pullAll" data-t="removeBoth">Beide Socken entfernen</button>
-      </div>
-      <button class="switch" id="blind" role="switch" aria-checked="false"><span data-t="blindfold">Augenbinde</span></button>
-      <button class="switch" id="torn" role="switch" aria-checked="false"><span data-t="showBelly">Bauch zeigen</span><small id="tornHint" data-t="shirtIntact">Oberteil an</small></button>
-      <button class="switch" id="lower" role="switch" aria-checked="false"><span data-t="exposeCrotch">Schritt frei</span><small id="lowerHint" data-t="pantsIntact">Hose an</small></button>
-      <div class="row"><span data-t="mist">Schweiß &amp; Nebel</span><div class="multi" id="mist">
-        <button data-mist="off" aria-pressed="false" data-t="off">Aus</button><button data-mist="gradual" aria-pressed="true" data-t="gradual">Langsam</button><button data-mist="heavy" aria-pressed="false" data-t="heavy">Stark</button></div></div>
-    </section>
-    <section id="studio">
-      <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"></path></svg><span data-t="lighting">Licht</span><i></i></h2>
-      <div class="multi" id="lighting"><button data-light="studio" aria-pressed="true"><i></i><span data-t="studio">Studio</span></button><button data-light="warm" aria-pressed="false"><i></i><span data-t="warm">Warm</span></button><button data-light="cool" aria-pressed="false"><i></i><span data-t="cool">Cool</span></button></div>
-      <div class="row"><span data-t="backdrop">Hintergrund</span><div class="multi" id="backdrop">
-        <button data-bg="light" aria-pressed="true" data-t="lightGray">Hell</button><button data-bg="dark" aria-pressed="false" data-t="dark">Dunkel</button></div></div>
-      <label class="lang"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><ellipse cx="12" cy="12" rx="4.2" ry="9"></ellipse><path d="M3 12h18"></path></svg><span data-t="language">Sprache</span>
-        <select id="language"><option value="de" selected>Deutsch</option><option value="en">English</option></select></label>
-    </section>
-  </aside>
-
-  <div id="toast" role="status"></div>
-</div>
-
-<div id="dbg"></div>
 
 <script type="importmap">
 { "imports": {
@@ -423,2011 +143,1083 @@ body.dbg #dbg { display: block; }
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
+
 <script type="module">
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-const $ = id => document.getElementById(id);
-const rnd = (a, b) => a + Math.random() * (b - a);
+/* ---------------------------------------------------------------- helpers */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const TORSO = 0.55;
-const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
-if (location.search.includes('debug')) document.body.classList.add('dbg');
+const lerp  = (a, b, x) => a + (b - a) * x;
+const rnd   = (a, b) => a + Math.random() * (b - a);
+const now   = () => performance.now() / 1000;
 
-const T = {
-  de: { retry: 'Erneut versuchen', lowGfx: 'Niedrige Grafik', pleasure: 'Pleasure', urge: 'Urge',
-    clean: 'Säubern', reset: 'Reset', resetHint: 'Nochmal drücken setzt Szene, Einstellungen und Zähler zurück. Sprache bleibt.',
-    monitor: 'Monitor', orbit: 'Orbit', hideUi: 'UI', soles: 'Sohlen',
-    vWide: 'Wide', vFront: 'Front', vSide: 'Side', vRear: 'Rear', vFace: 'Face', vBelly: 'Belly',
-    vPants: 'Hose', vFeet: 'Feet', vShoes: 'Shoes', vToes: 'Toes', vTop: 'Top',
-    clothing: 'Kleidung', settings: 'Einstellungen', saveImage: 'Bild', devices: 'Geräte',
-    freeze: 'Figur einfrieren', tickling: 'Kitzeln & Strafe', organs: 'Tentakel & Greifarme',
-    tickleFront: 'Taille, Bauch & Nabel', navel: 'Nabel', auto: 'Auto', circle: 'Kreis', hook: 'Haken', tap: 'Tippen',
-    tickleSoles: 'Fußsohlen kitzeln', shoesOffFirst: 'Erst Schuhe aus', hand: 'Hand', paddle: 'Paddle',
-    electric: 'E-Bürste', odor: 'Fußgeruch-Strafe', collect: 'Sperma & Urin sammeln',
-    clickAgainToPour: 'Erneut klicken zum Abfüllen', notPickedUp: 'Nicht aufgefangen',
-    extractor: 'Extractor · Tempo', exposeFirst: 'Erst Schritt zeigen', startAll: 'Alle Geräte starten',
-    stopAll: 'Alle Geräte stoppen',
-    figure: 'Figur', figHint: 'Wechsel räumt die alte Figur weg. Auswahl bleibt gespeichert.',
-    footwear: 'Fußwerk', shoesOn: 'Schuhe an', whiteSocks: 'Weiße Socken', socksOff: 'Socken aus',
-    rightSock: 'Rechter Socken', leftSock: 'Linker Socken', removeBoth: 'Beide Socken entfernen',
-    blindfold: 'Augenbinde', showBelly: 'Bauch zeigen', shirtIntact: 'Oberteil an',
-    exposeCrotch: 'Schritt frei', pantsIntact: 'Hose an', mist: 'Schweiß & Nebel',
-    off: 'Aus', gradual: 'Langsam', heavy: 'Stark', lighting: 'Licht', studio: 'Studio', warm: 'Warm',
-    cool: 'Cool', backdrop: 'Hintergrund', lightGray: 'Hell', dark: 'Dunkel', language: 'Sprache',
-    gearOff: 'Aus', gearLow: 'Niedrig', gearMid: 'Mittel', gearHigh: 'Hoch',
-    cleanToast: 'Flecken entfernt', resetToast: 'Zurückgesetzt',
-    pouring: 'Abfüllen …', full: 'Behälter voll',
-    shirtOff: 'Bauch frei', pantsOff: 'Gerät sichtbar',
-    heels: 'Fersen werden gelöst', slide: 'Schuhe gleiten über die Zehen',
-    flip: 'Schuhe gedreht · Riemen geöffnet', toShelf: 'Schuhe auf das Brett',
-    armsBack: 'Arme fahren zurück', sockDown: 'Greifer fassen die Socke und ziehen sie ab',
-    sockGone: 'Socken liegen auf dem Brett', sockGrip: 'Greifer fassen die Socke',
-    figMissing: 'Figur fehlt', hang: 'Laden hängt', failed: 'Aufbau fehlgeschlagen',
-    noRig: 'Modell ohne verwertbares Rig — statisch aufgestellt.',
-    fellBack: 'Modell unbrauchbar, Ersatzfigur aktiv.' },
-  en: { retry: 'Retry', lowGfx: 'Low graphics', pleasure: 'Pleasure', urge: 'Urge',
-    clean: 'Clean', reset: 'Reset', resetHint: 'Press again to reset the scene, settings and totals. Language stays the same.',
-    monitor: 'Monitor', orbit: 'Orbit', hideUi: 'Hide UI', soles: 'Soles',
-    vWide: 'Wide', vFront: 'Front', vSide: 'Side', vRear: 'Rear', vFace: 'Face', vBelly: 'Belly',
-    vPants: 'Pants', vFeet: 'Feet', vShoes: 'Shoes', vToes: 'Toes', vTop: 'Top',
-    clothing: 'Clothing', settings: 'Settings', saveImage: 'Save image', devices: 'Devices',
-    freeze: 'Freeze character', tickling: 'Tickling & punishment', organs: 'Tentacles & grippers',
-    tickleFront: 'Tickle waist, belly & navel', navel: 'Navel', auto: 'Auto', circle: 'Circle', hook: 'Hook', tap: 'Tap',
-    tickleSoles: 'Tickle soles', shoesOffFirst: 'Shoes off first', hand: 'Hand', paddle: 'Paddle brush',
-    electric: 'Electric brush', odor: 'Foot odor punishment', collect: 'Collect semen & urine',
-    clickAgainToPour: 'Click again to pour', notPickedUp: 'Not picked up',
-    extractor: 'Extractor · Speed', exposeFirst: 'Expose crotch first', startAll: 'Start all devices above',
-    stopAll: 'Stop all devices above',
-    figure: 'Figure', figHint: 'Switching clears the old figure. Choice is saved.',
-    footwear: 'Footwear', shoesOn: 'Shoes on', whiteSocks: 'White socks', socksOff: 'Socks off',
-    rightSock: 'Right sock', leftSock: 'Left sock', removeBoth: 'Remove both socks',
-    blindfold: 'Blindfold', showBelly: 'Show belly', shirtIntact: 'Shirt intact',
-    exposeCrotch: 'Expose crotch', pantsIntact: 'Pants intact', mist: 'Sweat & mist',
-    off: 'Off', gradual: 'Gradual', heavy: 'Heavy', lighting: 'Lighting', studio: 'Studio', warm: 'Warm',
-    cool: 'Cool', backdrop: 'Backdrop', lightGray: 'Light gray', dark: 'Dark', language: 'Language',
-    gearOff: 'Off', gearLow: 'Low', gearMid: 'Medium', gearHigh: 'High',
-    cleanToast: 'Stains cleared', resetToast: 'Reset',
-    pouring: 'Pouring …', full: 'Container full',
-    shirtOff: 'Belly free', pantsOff: 'Device exposed',
-    heels: 'Loosening the heels', slide: 'Sliding shoes past the toes',
-    flip: 'Turning the shoes · straps open', toShelf: 'Placing shoes on the shelf',
-    armsBack: 'Retracting arms', sockDown: 'Grippers take the sock and pull it off',
-    sockGone: 'Socks are on the shelf', sockGrip: 'Grippers take the sock',
-    figMissing: 'Figure missing', hang: 'Loading hangs', failed: 'Setup failed',
-    noRig: 'Model has no usable rig — placed statically.',
-    fellBack: 'Model unusable, proxy figure active.' }
+const LANG = {
+  de: { title:'Catcher', intro:'Figur wählen, Start drücken. Die Arme greifen die Socken, die Tentakel übernehmen danach.',
+        start:'Start', settings:'Einstellungen', stop:'Stopp', mist:'Dampf', socks:'Socken', speed:'Tempo',
+        close:'Schließen', tFingers:'Finger', tFeather:'Feder', tBrush:'Bürste', tEbrush:'E-Brush', tOil:'Öl',
+        none:'Keine Figur', figErr:'Figur fehlerhaft', started:'Läuft', stopped:'Gestoppt',
+        socksDone:'Socken weg', proxy:'Platzhalter' },
+  en: { title:'Catcher', intro:'Pick a figure, press start. The arms grab the socks, the tentacles take over after.',
+        start:'Start', settings:'Settings', stop:'Stop', mist:'Mist', socks:'Socks', speed:'Speed',
+        close:'Close', tFingers:'Fingers', tFeather:'Feather', tBrush:'Brush', tEbrush:'E-Brush', tOil:'Oil',
+        none:'No figure', figErr:'Figure faulty', started:'Running', stopped:'Stopped',
+        socksDone:'Socks off', proxy:'Placeholder' }
 };
-let lang = 'de';
-const t = k => (T[lang] && T[lang][k]) || T.de[k] || k;
-function applyLang(code) {
-  lang = T[code] ? code : 'de';
+let lang = localStorage.getItem('catcher_lang') || 'de';
+const tr = k => (LANG[lang] && LANG[lang][k]) || LANG.de[k] || k;
+function applyLang() {
+  $$('[data-t]').forEach(el => el.textContent = tr(el.dataset.t));
   document.documentElement.lang = lang;
-  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-  $('language').value = lang;
-  try { localStorage.setItem('catcher.lang', lang); } catch (e) {}
-}
-function report(msg) { const r = $('reason06'); if (r) r.textContent = String(msg); }
-function hint(msg, warn) {
-  const h = $('figHint');
-  h.textContent = msg;
-  h.classList.toggle('warn', !!warn);
+  $('#btnLang').textContent = lang === 'de' ? 'EN' : 'DE';
 }
 
-/* ---------- Audio ---------- */
-let soundOn = false, audioCtx = null, lastVoice = 0;
-function ctx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-}
-function moan(power, pitch = 1, style = 'voice') {
-  if (!soundOn) return;
-  const now = performance.now();
-  const gate = style === 'breath' ? 260 : style === 'gasp' ? 180 : 500;
-  if (now - lastVoice < gate) return;
-  lastVoice = now;
-  ctx();
-  const at = audioCtx.currentTime;
-  const dur = style === 'gasp' ? .16 + power * .2 : style === 'breath' ? .5 + power * .55 : .35 + power * .7;
-  const base = style === 'gasp' ? (205 + rnd(0, 55) + power * 40) * pitch
-    : (118 + rnd(0, 24) + power * 58) * pitch;
-  const out = audioCtx.createGain();
-  out.gain.setValueAtTime(.0001, at);
-  out.gain.linearRampToValueAtTime((style === 'breath' ? .045 : .08) + power * .07, at + .06);
-  out.gain.exponentialRampToValueAtTime(.0001, at + dur);
-  const f = audioCtx.createBiquadFilter();
-  f.type = 'bandpass'; f.Q.value = style === 'breath' ? 2.2 : 5;
-  f.frequency.setValueAtTime(500 + power * 380, at);
-  f.frequency.linearRampToValueAtTime((style === 'gasp' ? 1100 : 760) + power * 500, at + dur);
-  f.connect(out); out.connect(audioCtx.destination);
-  const partials = style === 'breath' ? [1, 2.02] : [1, 2.02, 3.01];
-  partials.forEach((m, i) => {
-    const o = audioCtx.createOscillator();
-    o.type = i ? 'triangle' : 'sawtooth';
-    o.frequency.setValueAtTime(base * m, at);
-    o.frequency.linearRampToValueAtTime(base * m * (1.05 + power * .1), at + dur);
-    const g = audioCtx.createGain(); g.gain.value = i ? .3 : 1;
-    const lfo = audioCtx.createOscillator(); lfo.frequency.value = (style === 'breath' ? 3.4 : 5.2) + i;
-    const lg = audioCtx.createGain(); lg.gain.value = 4 + power * 5;
-    lfo.connect(lg); lfo.connect(o.frequency);
-    o.connect(g); g.connect(f);
-    o.start(at); o.stop(at + dur + .05); lfo.start(at); lfo.stop(at + dur + .05);
-  });
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => el.classList.remove('on'), 1900);
 }
 
-/* ---------- Szene ---------- */
-const stage = $('stage');
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .01, 200);
-camera.position.set(0, .05, 3.4);
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
-renderer.setSize(innerWidth, innerHeight);
+/* ---------------------------------------------------------------- state */
+const state = {
+  running: false, pleasure: 0, stamina: 1, mist: true, socksOn: true, speed: 1,
+  tool: 'fingers', figure: null, rig: null, proxy: false, sockLeft: 2,
+  figName: localStorage.getItem('catcher_fig') || 'komano.glb'
+};
+
+const MEAS = { height: 1.7, hipY: 0.92, shoulderY: 1.4, torso: 0.5, hipW: 0.22, footY: 0.08 };
+
+/* ---------------------------------------------------------------- renderer */
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x151a24);
+scene.fog = new THREE.Fog(0x151a24, 7, 17);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 60);
+camera.position.set(1.9, 1.5, 3.0);
+
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.minDistance = .3; controls.maxDistance = 20;
-controls.target.set(0, -.45, 0);
+controls.target.set(0, 0.85, 0.05);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 1.1;
+controls.maxDistance = 7;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.update();
 
-scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 4, 3); scene.add(key);
-const rim = new THREE.DirectionalLight(0x88aaff, 1.2); rim.position.set(-3, 2, -2); scene.add(rim);
-const fillL = new THREE.DirectionalLight(0xffd9b0, .75); fillL.position.set(-1.5, 1, 2.5); scene.add(fillL);
+/* ---------------------------------------------------------------- lights */
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x2a2f3a, 1.05));
 
-const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64),
-  new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: .95 }));
-floor.rotation.x = -Math.PI / 2; floor.position.y = -1.05; scene.add(floor);
-const ring = new THREE.Mesh(new THREE.RingGeometry(.7, .73, 80),
-  new THREE.MeshBasicMaterial({ color: 0x5d6a76, side: THREE.DoubleSide }));
-ring.rotation.x = -Math.PI / 2; ring.position.y = -1.048; scene.add(ring);
+const key = new THREE.DirectionalLight(0xfff2e2, 2.1);
+key.position.set(2.6, 4.4, 3.2);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 0.5;
+key.shadow.camera.far = 16;
+key.shadow.camera.left = -4; key.shadow.camera.right = 4;
+key.shadow.camera.top = 4;   key.shadow.camera.bottom = -1;
+key.shadow.bias = -0.0009;
+scene.add(key);
 
-const stains = new THREE.Group(); scene.add(stains);
-function addStain(x, z, size, color) {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(size, 16),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .55 }));
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x + rnd(-.02, .02), .002, z + rnd(-.02, .02));
-  stains.add(m);
+const fill = new THREE.DirectionalLight(0xa9c6ff, 0.85);
+fill.position.set(-3.4, 2.4, 1.6);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(0xffc9a0, 1.1);
+rim.position.set(-1.2, 2.8, -3.6);
+scene.add(rim);
+
+/* ---------------------------------------------------------------- materials */
+const darkMat  = new THREE.MeshStandardMaterial({ color: 0x1b2029, roughness: 0.72, metalness: 0.28 });
+const padMat   = new THREE.MeshStandardMaterial({ color: 0x2b3442, roughness: 0.92, metalness: 0.05 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9c3d1, roughness: 0.28, metalness: 0.95 });
+const redMat   = new THREE.MeshStandardMaterial({ color: 0xb8323c, roughness: 0.5, metalness: 0.25 });
+const ledMat   = new THREE.MeshStandardMaterial({ color: 0x7ef0c0, emissive: 0x2bd58f, emissiveIntensity: 2.4 });
+const rubberMat= new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.95, metalness: 0.02 });
+const sockMat  = new THREE.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.94, metalness: 0.0 });
+const sockMat2 = new THREE.MeshStandardMaterial({ color: 0xd4c9b6, roughness: 0.94, metalness: 0.0 });
+
+/* ---------------------------------------------------------------- floor */
+const floorTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#20262f'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5200; i++) {
+    g.fillStyle = `rgba(255,255,255,${Math.random() * 0.045})`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(9, 9);
+  return t;
+})();
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(34, 34),
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.94, metalness: 0.02 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+/* ---------------------------------------------------------------- world */
+const world = new THREE.Group();
+scene.add(world);
+
+const station = new THREE.Group();
+world.add(station);
+
+const GEO = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 20),
+  sph: new THREE.SphereGeometry(1, 22, 16),
+  tor: new THREE.TorusGeometry(1, 0.09, 12, 40)
+};
+
+function box(w, h, d, mat, x, y, z, parent = station) {
+  const m = new THREE.Mesh(GEO.box, mat);
+  m.scale.set(w, h, d);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function cyl(r, h, mat, x, y, z, parent = station) {
+  const m = new THREE.Mesh(GEO.cyl, mat);
+  m.scale.set(r, h, r);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
 }
 
-/* ---------- Materialien ---------- */
-const redMat = new THREE.MeshStandardMaterial({ color: 0xb03a2a, roughness: .48, metalness: .22 });
-const redDark = new THREE.MeshStandardMaterial({ color: 0x7a2418, roughness: .55, metalness: .25 });
-const navyMat = new THREE.MeshStandardMaterial({ color: 0x2b3542, roughness: .45, metalness: .35 });
-const navyDark = new THREE.MeshStandardMaterial({ color: 0x161d25, roughness: .5, metalness: .3 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: .9 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0xb3bbc2, roughness: .25, metalness: .9 });
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a55c, roughness: .25, metalness: .85 });
-const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f1316, roughness: .5 });
-const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: .95 });
-const ledMat = new THREE.MeshStandardMaterial({ color: 0xe8ff62, emissive: 0xb5d92c, emissiveIntensity: 1.7, roughness: .4 });
-const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xc9761a, emissiveIntensity: 1.3, roughness: .5 });
-const tentMat = new THREE.MeshStandardMaterial({ color: 0x5e2a3a, roughness: .55 });
-const tentDark = new THREE.MeshStandardMaterial({ color: 0x3d1a26, roughness: .62 });
-const padMat = new THREE.MeshStandardMaterial({ color: 0xd093a1, roughness: .5, emissive: 0x3a1019, emissiveIntensity: .35 });
+/* ---------------------------------------------------------------- station */
+const S = {}; // station metrics
 
-/* ---------- Werkzeuge: Hand, Bürste, Feder ---------- */
-const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
-const TOOLS = {};
-const toolFingers = [], toolBristles = [], toolLeds = [];
-function buildTools() {
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe6b795, roughness: .55 });
-  const nail = new THREE.MeshStandardMaterial({ color: 0xf7e2cf, roughness: .3 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa2a9, roughness: .3, metalness: .8 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: .7 });
-  const bristleMat = new THREE.MeshStandardMaterial({ color: 0xe6e1d2, roughness: .92 });
-  const bristleTip = new THREE.MeshStandardMaterial({ color: 0xcfd8dd, roughness: .9 });
+function buildStation() {
+  const seatY   = clamp(MEAS.hipY * 0.62, 0.4, 0.6);
+  const hipX    = clamp(MEAS.hipW * 1.9, 0.3, 0.44);
+  const baseW   = hipX * 2 + 0.95;
+  const baseD   = 2.15;
+  const wallH   = 0.62;
+  const frontZ  = 0.98;
+  const towerX  = baseW / 2 - 0.11;
+  const footY   = seatY - 0.14;
+  const footZ   = frontZ - 0.34;
+  const topY    = seatY + 1.32;
 
-  const hand = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.084, .098, .03), skin);
-  palm.position.set(0, .026, 0); hand.add(palm);
-  const knuck = new THREE.Mesh(new THREE.SphereGeometry(.031, 12, 10), skin);
-  knuck.scale.set(1.32, .72, .82); knuck.position.set(0, -.026, .004); hand.add(knuck);
-  [.034, .029, .024, .019].forEach((len, i) => {
-    let parent = new THREE.Group();
-    parent.position.set(-.031 + i * .0207, -.038, .006);
-    parent.rotation.x = .48;
-    hand.add(parent);
-    const chain = [];
-    for (let k = 0; k < 3; k++) {
-      const j = new THREE.Group();
-      if (k) j.position.y = -len * .55;
-      j.rotation.x = .24 + k * .16;
-      parent.add(j); chain.push(j);
-      const r = .0098 - k * .0018;
-      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(r, len * .5, 4, 8), skin);
-      seg.position.y = -len * .25; j.add(seg);
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(r * .94, 8, 6), nail);
-      tip.scale.set(1, .5, .55); tip.position.set(0, -len * .5, r * .75); j.add(tip);
-      parent = j;
-    }
-    toolFingers.push(chain);
-  });
-  let thumbParent = new THREE.Group();
-  thumbParent.position.set(-.046, -.008, .012);
-  thumbParent.rotation.set(.3, 0, 1.05);
-  hand.add(thumbParent);
-  for (let k = 0; k < 2; k++) {
-    const j = new THREE.Group();
-    if (k) j.position.y = -.024;
-    j.rotation.x = .28;
-    thumbParent.add(j);
-    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(.0115 - k * .002, .02, 4, 8), skin);
-    seg.position.y = -.011; j.add(seg);
-    thumbParent = j;
+  Object.assign(S, { seatY, hipX, baseW, baseD, wallH, frontZ, towerX, footY, footZ, topY });
+
+  // two-stage base
+  box(baseW + 0.42, 0.09, baseD + 0.34, darkMat, 0, 0.045, 0);
+  box(baseW, 0.09, baseD, padMat, 0, 0.135, 0);
+  box(baseW - 0.2, 0.05, baseD - 0.2, darkMat, 0, 0.2, 0);
+
+  // seat column + shell
+  box(0.5, seatY - 0.2, 0.55, darkMat, 0, (seatY + 0.2) / 2, -0.3);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 24, 1, false, 0, Math.PI), padMat);
+  shell.rotation.set(Math.PI / 2, 0, 0);
+  shell.rotation.z = Math.PI;
+  shell.position.set(0, seatY + 0.2, -0.5);
+  shell.castShadow = true; shell.receiveShadow = true;
+  station.add(shell);
+  box(0.66, 0.13, 0.62, padMat, 0, seatY - 0.04, -0.26);
+
+  // side towers
+  for (const s of [-1, 1]) {
+    const tx = s * towerX;
+    box(0.2, 1.2, 0.24, redMat, tx, 0.2 + 0.6, -0.05);
+    box(0.26, 0.1, 0.3, darkMat, tx, 0.2 + 1.22, -0.05);
+    // arm pad on inner face
+    box(0.1, 0.42, 0.34, padMat, tx - s * 0.15, 0.94, 0.05);
+    // led strip
+    box(0.03, 0.6, 0.03, ledMat, tx + s * 0.11, 0.85, 0.08);
+    // shoulder yoke
+    box(0.34, 0.08, 0.12, steelMat, tx - s * 0.12, 1.18, 0.05);
   }
-  TOOLS.hand = hand;
 
-  function makeBrush(electric) {
+  // front wall with grommets
+  box(baseW, wallH, 0.12, darkMat, 0, 0.2 + wallH / 2, frontZ);
+  for (let i = 0; i < 4; i++) {
+    const ring = new THREE.Mesh(GEO.tor, steelMat);
+    ring.scale.setScalar(0.055);
+    ring.position.set(-baseW / 2 + 0.22 + i * ((baseW - 0.44) / 3), 0.2 + wallH - 0.12, frontZ - 0.07);
+    station.add(ring);
+  }
+  box(baseW, 0.05, 0.2, steelMat, 0, 0.2 + wallH + 0.02, frontZ);
+
+  // foot stocks
+  for (const s of [-1, 1]) {
+    const fx = s * clamp(hipX * 0.62, 0.1, 0.2);
+    box(0.13, footY + 0.22, 0.16, steelMat, fx, (footY + 0.22) / 2 + 0.2, footZ);
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 10, 20, Math.PI), steelMat);
+    yoke.position.set(fx, footY + 0.16, footZ);
+    yoke.rotation.set(0, 0, 0);
+    station.add(yoke);
+    box(0.2, 0.03, 0.02, rubberMat, fx, footY + 0.2, footZ);
+  }
+
+  // overhead bow
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(baseW * 0.52, 0.045, 12, 44, Math.PI), steelMat);
+  bow.position.set(0, topY - 0.5, -0.1);
+  bow.castShadow = true;
+  station.add(bow);
+  for (const s of [-1, 1]) {
+    cyl(0.035, 0.5, steelMat, s * baseW * 0.52, topY - 0.72, -0.1);
+    cyl(0.05, 0.08, ledMat, s * baseW * 0.52, topY - 0.5, -0.1);
+  }
+
+  // shelf + props behind
+  box(1.0, 0.05, 0.3, darkMat, 0, topY - 0.9, -1.05);
+  box(0.16, 0.24, 0.16, padMat, -0.3, topY - 0.75, -1.05);
+  cyl(0.07, 0.22, steelMat, 0.28, topY - 0.77, -1.05);
+
+  // vents for steam
+  S.vents = [
+    new THREE.Vector3(-towerX + 0.05, 1.0, 0.16),
+    new THREE.Vector3( towerX - 0.05, 1.0, 0.16),
+    new THREE.Vector3(0, footY + 0.22, footZ - 0.1)
+  ];
+}
+
+/* ---------------------------------------------------------------- organs */
+const tentacles = [];
+const organGroup = new THREE.Group();
+station.add(organGroup);
+const organMat = new THREE.MeshStandardMaterial({ color: 0x6d4b6b, roughness: 0.42, metalness: 0.12 });
+
+function buildOrgans() {
+  for (let i = 0; i < 9; i++) {
+    const pts = [];
+    const a = (i / 9) * Math.PI * 2;
+    const r = 0.62;
+    const baseP = new THREE.Vector3(Math.cos(a) * r, 0.24, -0.35 + Math.sin(a) * 0.3);
+    for (let k = 0; k <= 7; k++) {
+      const f = k / 7;
+      pts.push(new THREE.Vector3(
+        baseP.x * (1 - f * 0.7) + Math.cos(a + f * 1.4) * 0.1,
+        baseP.y + f * 0.95 + Math.sin(f * 3.2) * 0.05,
+        baseP.z + f * 0.55
+      ));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.022, 8, false), organMat);
+    mesh.castShadow = true;
+    organGroup.add(mesh);
+    tentacles.push({ mesh, curve, phase: rnd(0, 6.28), base: pts.map(p => p.clone()) });
+  }
+}
+
+/* ---------------------------------------------------------------- socks */
+const sockRigs = [];
+
+function buildSocks() {
+  for (const side of [-1, 1]) {
     const g = new THREE.Group();
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.013, .017, .15, 14), electric ? steel : wood);
-    handle.position.y = .066; g.add(handle);
-    const grip = new THREE.Mesh(new THREE.TorusGeometry(.019, .005, 6, 16), padMat);
-    grip.position.y = .1; grip.rotation.x = Math.PI / 2; g.add(grip);
-    const fer = new THREE.Mesh(new THREE.CylinderGeometry(.023, .019, .028, 16), steel);
-    fer.position.y = -.014; g.add(fer);
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(.027, 14, 10), padMat);
-    pad.scale.set(1, .48, 1); pad.position.y = -.035; g.add(pad);
-    const bristles = new THREE.Group(); bristles.position.y = -.04; g.add(bristles);
-    for (let i = 0; i < 58; i++) {
-      const a = (i / 58) * Math.PI * 2, rr = Math.sqrt((i + .5) / 58) * .022;
-      const b = new THREE.Mesh(new THREE.ConeGeometry(.0022, .02 + Math.random() * .01, 5),
-        i % 3 ? bristleMat : bristleTip);
-      b.position.set(Math.cos(a) * rr, -.011, Math.sin(a) * rr);
-      b.rotation.x = Math.PI;
-      bristles.add(b);
-    }
-    if (electric) {
-      const led = new THREE.Mesh(new THREE.SphereGeometry(.006, 8, 6), ledMat.clone());
-      led.position.set(.017, .03, 0); g.add(led);
-      toolLeds.push(led);
-    }
-    toolBristles.push(bristles);
-    return g;
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.018, 10, 20), sockMat2);
+    cuff.rotation.x = Math.PI / 2;
+    g.add(cuff);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.16, 16), sockMat);
+    body.position.y = -0.08;
+    body.castShadow = true;
+    g.add(body);
+    world.add(g);
+    sockRigs.push({ side, group: g, cuff, body, roll: 0, grabbed: false, done: false, anchor: new THREE.Vector3(), toe: new THREE.Vector3() });
   }
-  TOOLS.brush = makeBrush(false);
-  TOOLS.electric = makeBrush(true);
-
-  const feather = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.0032, .0022, .17, 8),
-    new THREE.MeshStandardMaterial({ color: 0xf0e8d8, roughness: .5 }));
-  shaft.position.y = .045; feather.add(shaft);
-  const vane = new THREE.Mesh(new THREE.SphereGeometry(.034, 14, 10), padMat);
-  vane.scale.set(.5, 2.0, .14); vane.position.y = .075; feather.add(vane);
-  TOOLS.feather = feather;
-
-  Object.values(TOOLS).forEach(g => { g.visible = false; toolGroup.add(g); });
-  toolGroup.rotation.x = .45;
-}
-function refreshTool() {
-  const want = S.sole === 'electric' ? 'electric' : S.sole === 'paddle' ? 'brush' : 'hand';
-  Object.entries(TOOLS).forEach(([k, g]) => { g.visible = k === want; });
 }
 
-/* ---------- Dampf aus Schweiß ---------- */
+function updateSocks() {
+  for (const sr of sockRigs) {
+    const bone = findBone(state.rig, sr.side < 0 ? 'foot' : 'foot', sr.side < 0 ? 'L' : 'R')
+              || findBone(state.rig, 'ankle', sr.side < 0 ? 'L' : 'R');
+    if (!bone) { sr.group.visible = false; continue; }
+    sr.group.visible = state.socksOn && !sr.done;
+    if (sr.done) continue;
+
+    bone.getWorldPosition(sr.anchor);
+    const fwd = new THREE.Vector3(0, -0.2, 1).normalize();
+    const len = 0.16 * (1 - sr.roll);
+    sr.group.position.copy(sr.anchor).addScaledVector(fwd, 0.02);
+    sr.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), fwd);
+    sr.body.scale.set(1 + sr.roll * 0.9, Math.max(0.12, len / 0.16), 1 + sr.roll * 0.9);
+    sr.body.position.y = -len / 2 - 0.005;
+    sr.cuff.scale.setScalar(1 + sr.roll * 0.6);
+    sr.toe.copy(sr.anchor).addScaledVector(fwd, 0.02 + len);
+  }
+}
+
+/* ---------------------------------------------------------------- sock arms */
+const arms = [];
+
+function buildSockArms() {
+  for (const side of [-1, 1]) {
+    const root = new THREE.Group();
+    root.position.set(side * (S.towerX - 0.16), 0.95, 0.05);
+    world.add(root);
+
+    const seg1 = new THREE.Mesh(GEO.cyl, steelMat);
+    const seg2 = new THREE.Mesh(GEO.cyl, darkMat);
+    for (const m of [seg1, seg2]) { m.scale.set(0.026, 1, 0.026); m.castShadow = true; world.add(m); }
+
+    const jawA = new THREE.Mesh(GEO.box, rubberMat);
+    const jawB = new THREE.Mesh(GEO.box, rubberMat);
+    jawA.scale.set(0.055, 0.014, 0.02);
+    jawB.scale.set(0.055, 0.014, 0.02);
+    jawA.castShadow = jawB.castShadow = true;
+    world.add(jawA, jawB);
+
+    arms.push({
+      side, root, seg1, seg2, jawA, jawB,
+      L1: 0.34, L2: 0.32, state: 'idle', wait: rnd(0.6, 2.0),
+      tip: new THREE.Vector3(), jaw: 0, pull: 0, target: new THREE.Vector3()
+    });
+  }
+}
+
+const _up = new THREE.Vector3(0, 1, 0);
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+
+function placeSeg(mesh, a, b) {
+  _v1.subVectors(b, a);
+  const len = Math.max(0.001, _v1.length());
+  mesh.position.copy(a).addScaledVector(_v1, 0.5);
+  mesh.scale.set(0.026, len, 0.026);
+  mesh.quaternion.setFromUnitVectors(_up, _v1.normalize());
+}
+
+function solveArm(arm, target) {
+  const shoulder = arm.root.getWorldPosition(_v2).clone();
+  const dir = _v3.subVectors(target, shoulder);
+  const dist = clamp(dir.length(), 0.08, arm.L1 + arm.L2 - 0.012);
+  dir.normalize();
+
+  const a = (arm.L1 * arm.L1 - arm.L2 * arm.L2 + dist * dist) / (2 * dist);
+  const h = Math.sqrt(Math.max(0, arm.L1 * arm.L1 - a * a));
+  const base = shoulder.clone().addScaledVector(dir, a);
+  const perp = new THREE.Vector3().crossVectors(dir, _up).normalize();
+  if (perp.lengthSq() < 0.01) perp.set(0, 0, 1);
+  const elbow = base.addScaledVector(perp, h * arm.side);
+
+  const end = shoulder.clone().addScaledVector(dir, dist);
+  placeSeg(arm.seg1, shoulder, elbow);
+  placeSeg(arm.seg2, elbow, end);
+
+  const jawDir = new THREE.Vector3().subVectors(end, elbow).normalize();
+  const sideAxis = new THREE.Vector3().crossVectors(jawDir, _up).normalize();
+  arm.jawA.position.copy(end).addScaledVector(sideAxis, 0.02 * arm.jaw);
+  arm.jawB.position.copy(end).addScaledVector(sideAxis, -0.02 * arm.jaw);
+  arm.jawA.quaternion.setFromUnitVectors(_up, jawDir);
+  arm.jawB.quaternion.copy(arm.jawA.quaternion);
+  arm.tip.copy(end);
+}
+
+function updateSockArms(dt) {
+  for (const arm of arms) {
+    const sr = sockRigs.find(s => s.side === arm.side);
+    const home = new THREE.Vector3(arm.side * (S.towerX - 0.16), 0.95, 0.05);
+
+    if (!sr || sr.done || !state.socksOn) {
+      arm.jaw = lerp(arm.jaw, 0, dt * 6);
+      solveArm(arm, home);
+      continue;
+    }
+
+    switch (arm.state) {
+      case 'idle':
+        arm.jaw = lerp(arm.jaw, 0, dt * 5);
+        solveArm(arm, home);
+        arm.wait -= dt;
+        if (arm.wait <= 0) { arm.state = 'reach'; }
+        break;
+
+      case 'reach': {
+        const tgt = sr.toe.clone();
+        arm.target.lerp(tgt, 1 - Math.pow(0.0001, dt));
+        solveArm(arm, arm.target);
+        arm.jaw = lerp(arm.jaw, 0.15, dt * 5);
+        if (arm.tip.distanceTo(tgt) < 0.03) { arm.state = 'grip'; arm.wait = 0.28; }
+        break;
+      }
+
+      case 'grip':
+        solveArm(arm, sr.toe);
+        arm.jaw = lerp(arm.jaw, 1, dt * 9);
+        arm.wait -= dt;
+        if (arm.wait <= 0) { arm.state = 'pull'; sr.grabbed = true; arm.pull = 0; }
+        break;
+
+      case 'pull': {
+        arm.pull += dt * 0.55 * state.speed;
+        sr.roll = clamp(sr.roll + dt * 0.5 * state.speed, 0, 1);
+        const back = sr.anchor.clone().addScaledVector(new THREE.Vector3(0, -0.02, 1), 0.02 + 0.16 * (1 - sr.roll));
+        back.add(new THREE.Vector3(arm.side * 0.05, 0.09, -0.1 * sr.roll));
+        solveArm(arm, back);
+        if (sr.roll >= 1) {
+          sr.done = true;
+          state.sockLeft = Math.max(0, state.sockLeft - 1);
+          $('#sockTxt').textContent = state.sockLeft + '/2';
+          arm.state = 'retract'; arm.wait = 0.2;
+          if (state.sockLeft === 0) toast(tr('socksDone'));
+          spawnSteam(sr.anchor.clone(), 26);
+          fireReact('sock');
+        }
+        break;
+      }
+
+      case 'retract':
+        arm.jaw = lerp(arm.jaw, 0.9, dt * 8);
+        arm.wait -= dt;
+        if (arm.wait <= 0) { arm.state = 'release'; arm.wait = 0.35; }
+        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.16, 0.12)));
+        break;
+
+      case 'release':
+        arm.jaw = lerp(arm.jaw, 0, dt * 6);
+        arm.wait -= dt;
+        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.1, 0.08)));
+        if (arm.wait <= 0) { arm.state = 'idle'; arm.wait = rnd(1.2, 2.4); }
+        break;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- steam */
 const STEAM_MAX = 260;
 const steamPos = new Float32Array(STEAM_MAX * 3);
-const steamSize = new Float32Array(STEAM_MAX);
-const steamAlpha = new Float32Array(STEAM_MAX);
-const steamVel = new Float32Array(STEAM_MAX * 3);
 const steamLife = new Float32Array(STEAM_MAX);
-const steamMax = new Float32Array(STEAM_MAX);
-let steamCursor = 0, steamAcc = 0, ventTimer = 0;
+const steamVel = [];
+const steamAge = new Float32Array(STEAM_MAX).fill(0);
+let steamHead = 0;
+
 const steamGeo = new THREE.BufferGeometry();
 steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
-steamGeo.setAttribute('aSize', new THREE.BufferAttribute(steamSize, 1));
-steamGeo.setAttribute('aAlpha', new THREE.BufferAttribute(steamAlpha, 1));
+steamGeo.setAttribute('aLife', new THREE.BufferAttribute(steamLife, 1));
+
 const steamMat = new THREE.ShaderMaterial({
-  uniforms: { uColor: { value: new THREE.Color(0xf4f8fa) } },
-  vertexShader: 'attribute float aSize; attribute float aAlpha; varying float vA;' +
-    'void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);' +
-    'gl_PointSize = aSize * (240.0 / max(0.001, -mv.z)); gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'uniform vec3 uColor; varying float vA;' +
-    'void main(){ float d = length(gl_PointCoord - vec2(0.5));' +
-    'float a = smoothstep(0.5, 0.02, d) * vA; if (a < 0.004) discard;' +
-    'gl_FragColor = vec4(uColor, a); }',
-  transparent: true, depthWrite: false, blending: THREE.NormalBlending
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uSize: { value: 26 } },
+  vertexShader: `
+    attribute float aLife;
+    varying float vLife;
+    uniform float uSize;
+    void main() {
+      vLife = aLife;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = uSize * (0.4 + (1.0 - aLife) * 0.9) / max(0.001, -mv.z);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying float vLife;
+    void main() {
+      vec2 d = gl_PointCoord - 0.5;
+      float r = length(d);
+      if (r > 0.5) discard;
+      float a = smoothstep(0.5, 0.0, r) * vLife * 0.42;
+      gl_FragColor = vec4(0.86, 0.9, 1.0, a);
+    }`
 });
 const steam = new THREE.Points(steamGeo, steamMat);
 steam.frustumCulled = false;
-scene.add(steam);
-function clearSteam() {
-  steamLife.fill(0); steamAlpha.fill(0);
-  steamGeo.attributes.aAlpha.needsUpdate = true;
-}
-function spawnSteam(n, anchor) {
-  if (!model) return;
-  for (let k = 0; k < n; k++) {
-    let idx = -1;
-    for (let j = 0; j < STEAM_MAX; j++) {
-      const c = (steamCursor + j) % STEAM_MAX;
-      if (steamLife[c] <= 0) { idx = c; steamCursor = (c + 1) % STEAM_MAX; break; }
-    }
-    if (idx < 0) return;
-    let px, py, pz, rise;
-    if (anchor) {
-      px = anchor.x + rnd(-1, 1) * anchor.r;
-      py = anchor.y + rnd(0, anchor.h || .04);
-      pz = anchor.z + rnd(-1, 1) * anchor.r;
-      rise = anchor.rise || .09;
-    } else {
-      const atFeet = Math.random() < .3;
-      px = rnd(-1, 1) * figW * (atFeet ? .7 : .5);
-      py = atFeet ? rnd(feetY - .02, feetY + .12) : rnd(pelvisY - .05, pelvisY + TORSO * .95);
-      pz = atFeet ? rnd(.1, .5) : rnd(-.1, figD * .35);
-      rise = rnd(.035, .11);
-    }
-    steamPos[idx * 3] = px;
-    steamPos[idx * 3 + 1] = py;
-    steamPos[idx * 3 + 2] = pz;
-    steamVel[idx * 3] = rnd(-.03, .03);
-    steamVel[idx * 3 + 1] = rise;
-    steamVel[idx * 3 + 2] = rnd(-.02, .03);
-    steamMax[idx] = rnd(1.4, 3.1);
-    steamLife[idx] = steamMax[idx];
-    steamSize[idx] = rnd(.3, .85);
+world.add(steam);
+
+for (let i = 0; i < STEAM_MAX; i++) { steamLife[i] = 0; steamVel.push(new THREE.Vector3()); }
+
+function spawnSteam(at, n = 12) {
+  if (!state.mist) return;
+  for (let i = 0; i < n; i++) {
+    const k = steamHead = (steamHead + 1) % STEAM_MAX;
+    steamPos[k * 3]     = at.x + rnd(-0.07, 0.07);
+    steamPos[k * 3 + 1] = at.y + rnd(-0.04, 0.04);
+    steamPos[k * 3 + 2] = at.z + rnd(-0.07, 0.07);
+    steamVel[k].set(rnd(-0.12, 0.12), rnd(0.2, 0.55), rnd(-0.12, 0.12));
+    steamLife[k] = 1;
+    steamAge[k] = 0;
   }
-  steamGeo.attributes.position.needsUpdate = true;
-  steamGeo.attributes.aSize.needsUpdate = true;
 }
+
+let ventTimer = 0;
 function updateSteam(dt) {
-  if (S.mist === 'off') {
-    for (let i = 0; i < STEAM_MAX; i++) steamAlpha[i] *= .9;
-    steamGeo.attributes.aAlpha.needsUpdate = true;
-    return;
-  }
-  const heat = clamp(.35 + tickle * .9 + feetT * .7 + S.pleasure / 130 + (S.odor ? .3 : 0), 0, 2);
-  const rate = (S.mist === 'heavy' ? 46 : 15) * heat;
-  steamAcc += rate * dt;
-  if (steamAcc >= 1) { const n = Math.floor(steamAcc); steamAcc -= n; spawnSteam(n); }
   ventTimer -= dt;
-  if (ventTimer <= 0) {
-    ventTimer = rnd(.22, .5);
-    const vx = (figW * 1.1) * (Math.random() < .5 ? -1 : 1);
-    spawnSteam(2, { x: vx, y: feetY - .02, z: .28 * TORSO, r: .045, h: .05, rise: .13 });
+  if (ventTimer <= 0 && state.running && S.vents) {
+    ventTimer = rnd(0.35, 0.9);
+    spawnSteam(S.vents[Math.floor(Math.random() * S.vents.length)], 4);
   }
   for (let i = 0; i < STEAM_MAX; i++) {
-    if (steamLife[i] <= 0) { steamAlpha[i] = 0; continue; }
-    steamLife[i] -= dt;
-    const k = clamp(steamLife[i] / steamMax[i], 0, 1);
-    steamAlpha[i] = Math.sin(Math.PI * (1 - k)) * .34;
-    steamPos[i * 3] += steamVel[i * 3] * dt;
-    steamPos[i * 3 + 1] += steamVel[i * 3 + 1] * dt;
-    steamPos[i * 3 + 2] += steamVel[i * 3 + 2] * dt;
-    steamVel[i * 3] += rnd(-.05, .05) * dt;
+    if (steamLife[i] <= 0) continue;
+    steamAge[i] += dt;
+    steamPos[i * 3]     += steamVel[i].x * dt;
+    steamPos[i * 3 + 1] += steamVel[i].y * dt;
+    steamPos[i * 3 + 2] += steamVel[i].z * dt;
+    steamVel[i].y += dt * 0.14;
+    steamVel[i].multiplyScalar(1 - dt * 0.7);
+    steamLife[i] = clamp(1 - steamAge[i] / 2.4, 0, 1);
   }
   steamGeo.attributes.position.needsUpdate = true;
-  steamGeo.attributes.aAlpha.needsUpdate = true;
+  steamGeo.attributes.aLife.needsUpdate = true;
 }
 
-/* ---------- Figur ---------- */
-const group = new THREE.Group(); scene.add(group);
-let model = null, figK = 1, pelvisY = -.55, feetY = -.95, hipW = .2, figD = .3, figW = .36;
-const bones = { head: null, spine: null, jaw: null };
-const rBones = { wrist: [], ankle: [], chest: [], head: null, thigh: [], calf: [], upperArm: [] };
-let fluidAnchor = null;
-const outfit = { top: [], bottom: [], shoes: [], socks: [] };
-const dress = { top: [], bottom: [], shoes: [], socks: [], tail: [] };
-let figRoot = null, headGrp = null, tailGrp = null, groin = null;
-const shelfProps = { shoe: [], sock: [] };
+/* ---------------------------------------------------------------- bones */
+const _norm = s => s.toLowerCase();
 
-const ZONES = [
-  { id: 'ears', r: .085, sens: 1.7, grp: 'body', bone: 'head', off: [0, .11, .02] },
-  { id: 'neck', r: .075, sens: 1.3, grp: 'body', bone: 'head', off: [0, -.08, .04] },
-  { id: 'armpit', r: .07, sens: 1.9, grp: 'body', bone: 'arm', off: [0, -.06, 0] },
-  { id: 'chest', r: .1, sens: 1.1, grp: 'belly', bone: 'chest', off: [0, 0, .09] },
-  { id: 'belly', r: .11, sens: 1.5, grp: 'belly', bone: 'spine', off: [0, -.04, .09] },
-  { id: 'navel', r: .065, sens: 2.1, grp: 'belly', bone: 'spine', off: [0, -.1, .1] },
-  { id: 'crotch', r: .08, sens: 2.4, grp: 'belly', bone: 'hips', off: [0, -.03, .1] },
-  { id: 'thighs', r: .09, sens: 1.5, grp: 'belly', bone: 'thigh', off: [0, -.08, .04] },
-  { id: 'knees', r: .08, sens: 1.6, grp: 'body', bone: 'calf', off: [0, .02, .04] },
-  { id: 'soles', r: .08, sens: 2.3, grp: 'soles', bone: 'ankle', off: [0, -.02, .06] },
-  { id: 'toes', r: .06, sens: 2.7, grp: 'soles', bone: 'ankle', off: [0, -.01, .13] }
-];
-const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-let hitboxes = [];
-
-/* ---------- Charakter-Materialien ---------- */
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xdfa47c, roughness: .62 });
-const skinDeep = new THREE.MeshStandardMaterial({ color: 0xcf9068, roughness: .65 });
-const hairMat = new THREE.MeshStandardMaterial({ color: 0x16233f, roughness: .55 });
-const hairDeep = new THREE.MeshStandardMaterial({ color: 0x0e1729, roughness: .6 });
-const hairLight = new THREE.MeshStandardMaterial({ color: 0xc9cdd4, roughness: .55 });
-const jacketMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: .6 });
-const jacketLite = new THREE.MeshStandardMaterial({ color: 0xd4d8db, roughness: .5 });
-const jacketTrim = new THREE.MeshStandardMaterial({ color: 0xc3e23a, roughness: .45 });
-const shirtMat = new THREE.MeshStandardMaterial({ color: 0x181d23, roughness: .9 });
-const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2b323a, roughness: .9 });
-const pantsDark = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: .9 });
-const shoeMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: .5 });
-const shoeDark = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: .7 });
-const shoeRed = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5 });
-const sockMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f7, roughness: .95 });
-const gloveMat = new THREE.MeshStandardMaterial({ color: 0x121619, roughness: .8 });
-const tipMat = new THREE.MeshStandardMaterial({ color: 0xc4706a, roughness: .45 });
-const eyeDark = new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: .3 });
-const eyeIris = new THREE.MeshStandardMaterial({ color: 0x8e7fb5, roughness: .25 });
-const eyeGlow = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const goldBit = new THREE.MeshStandardMaterial({ color: 0xd8b164, roughness: .3, metalness: .75 });
-const tailBase = new THREE.MeshStandardMaterial({ color: 0x141d33, roughness: .85 });
-const tailFur = new THREE.MeshStandardMaterial({ color: 0x16233f, roughness: .9 });
-const tailTip = new THREE.MeshStandardMaterial({ color: 0xe6e9ec, roughness: .9 });
-
-function classify(n) {
-  n = (n || '').toLowerCase();
-  if (/sock/.test(n)) return 'socks';
-  if (/(shirt|hoodie|jacket|coat|vest|bra|sweater|top|dress)/.test(n)) return 'top';
-  if (/(pant|trouser|jean|short|skirt|underwear|boxer)/.test(n)) return 'bottom';
-  if (/(shoe|boot|sneaker)/.test(n)) return 'shoes';
-  return null;
-}
-function setSlot(s, on) {
-  outfit[s].forEach(m => { m.visible = on; });
-  (dress[s] || []).forEach(m => { m.visible = on; });
-}
-function measure() {
-  const head = new THREE.Vector3(), pelvis = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
-  if (bones.head) bones.head.getWorldPosition(head);
-  if (fluidAnchor) fluidAnchor.getWorldPosition(pelvis);
-  if (rBones.thigh[0]) rBones.thigh[0].getWorldPosition(a);
-  if (rBones.thigh[1]) rBones.thigh[1].getWorldPosition(b);
-  return { head, pelvis, hipX: Math.abs(a.x - b.x) || .2 };
-}
-function rigScore() {
-  let n = 0;
-  if (bones.head) n += 2;
-  if (fluidAnchor) n += 2;
-  if (rBones.thigh.filter(Boolean).length) n += 2;
-  if (rBones.calf.filter(Boolean).length) n += 1;
-  if (rBones.ankle.filter(Boolean).length) n += 2;
-  if (rBones.upperArm.filter(Boolean).length) n += 1;
-  return n;
-}
-function fit(rigged) {
-  const m = measure();
-  let torso = m.head.y - m.pelvis.y;
-  if (!isFinite(torso) || torso < .05) {
-    const bb = new THREE.Box3().setFromObject(model);
-    torso = Math.max(.2, (bb.max.y - bb.min.y) * .42);
+function sideOf(name) {
+  const toks = name.split(/[^a-zA-Z]+/).filter(Boolean).map(x => x.toLowerCase());
+  for (const tk of toks) {
+    if (tk === 'l' || tk === 'left' || tk === 'lf') return 'L';
+    if (tk === 'r' || tk === 'right' || tk === 'rt') return 'R';
   }
-  figK = clamp(TORSO / torso, .05, 8);
-  model.scale.multiplyScalar(figK);
-  model.updateMatrixWorld(true);
-  const m2 = measure();
-  if (isFinite(m2.pelvis.x)) model.position.x -= m2.pelvis.x;
-  if (isFinite(m2.pelvis.z)) model.position.z -= m2.pelvis.z;
-  model.position.y += -TORSO - (isFinite(m2.pelvis.y) ? m2.pelvis.y : 0);
-  model.updateMatrixWorld(true);
-  pelvisY = -TORSO;
-  hipW = clamp(Math.abs(m.hipX) * figK, .12, 1.2);
-  figW = clamp(hipW * 2, .24, 2.4);
-  const nb = new THREE.Box3().setFromObject(model);
-  figD = clamp(nb.max.z - nb.min.z, .2, 2.5);
-  const lows = rigged ? rBones.ankle.filter(Boolean).map(b => { const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y; }) : [];
-  feetY = lows.length ? Math.min(...lows) : nb.min.y + .02;
-  if (!isFinite(feetY)) feetY = -.95;
-}
-function placeZones() {
-  hitboxes.forEach(h => group.remove(h));
-  hitboxes = [];
-  const src = { head: rBones.head, spine: bones.spine, chest: rBones.chest[0] || bones.spine,
-    hips: fluidAnchor, thigh: rBones.thigh[0], calf: rBones.calf[0],
-    ankle: rBones.ankle[0], arm: rBones.upperArm[0] };
-  ZONES.forEach(z => {
-    const bone = src[z.bone];
-    if (!bone) return;
-    const p = new THREE.Vector3();
-    bone.getWorldPosition(p);
-    p.x += z.off[0] * figK; p.y += z.off[1] * figK; p.z += z.off[2] * figK;
-    const hb = new THREE.Mesh(new THREE.SphereGeometry(z.r * figK, 10, 8), hitMat);
-    hb.position.copy(p);
-    hb.userData.zone = z;
-    group.add(hb);
-    hitboxes.push(hb);
-  });
+  const n = _norm(name);
+  if (n.includes('left')) return 'L';
+  if (n.includes('right')) return 'R';
+  return '';
 }
 
-/* ---------- Station ---------- */
-const station = new THREE.Group(); scene.add(station);
-function panel(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.004, w), Math.max(.004, h), Math.max(.004, d)), mat);
-  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); station.add(m); return m;
-}
-function cyl(r1, r2, h, mat, x, y, z, rx = 0, ry = 0, rz = 0, seg = 14) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, Math.max(.004, h), seg), mat);
-  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); station.add(m); return m;
-}
-function rod(a, b, r, mat, seg = 10) {
-  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
-  if (!len) return;
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), mat);
-  m.position.copy(a).addScaledVector(dir, .5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-  station.add(m);
-}
-function cable(a, b, sag, r, mat) {
-  const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(.5);
-  mid.y -= sag;
-  station.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 14, r, 6, false), mat));
-}
-function slats(x, y, z, n, w, gap) {
-  for (let i = 0; i < n; i++) panel(w, .008, .012, amberMat, x, y + i * gap, z);
-}
-let screenTexObj = null;
-function screenTex() {
-  if (screenTexObj) return screenTexObj;
-  const cv = document.createElement('canvas'); cv.width = 700; cv.height = 380;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#0a0f0d'; c.fillRect(0, 0, 700, 380);
-  c.strokeStyle = '#2c3d2e'; c.lineWidth = 6; c.strokeRect(9, 9, 682, 362);
-  c.fillStyle = '#c9f24a'; c.font = 'bold 15px Consolas,monospace';
-  ['Codename', 'Sex', 'Birthday', 'Race', 'Heart rate'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520][i], 44));
-  c.font = 'bold 24px Consolas,monospace';
-  ['Komano', 'Male', 'Aug 16', 'Perro', '78'].forEach((s, i) => c.fillText(s, [26, 200, 270, 400, 520][i], 76));
-  c.fillStyle = '#7dff6a'; c.font = 'bold 30px Consolas,monospace'; c.fillText('79', 520, 118);
-  c.strokeStyle = '#7dff6a'; c.lineWidth = 3; c.beginPath();
-  for (let i = 0; i < 26; i++) c.lineTo(560 + i * 5, 108 + Math.sin(i * .9) * 14);
-  c.stroke();
-  c.font = '12px Consolas,monospace';
-  [['Strength', 'Standard'], ['Intellect', 'Standard'], ['Sexual ability', 'Standard']].forEach((r, i) => {
-    c.fillStyle = '#8fb03a'; c.fillText(r[0], 26, 150 + i * 22);
-    c.fillStyle = '#c9f24a'; c.fillText(r[1], 140, 150 + i * 22);
-  });
-  c.fillStyle = '#8fb03a';
-  c.fillText('Torso sensitivity', 280, 150); c.fillText('Sole sensitivity', 280, 172); c.fillText('Glans sensitivity', 280, 194);
-  c.fillStyle = '#c9f24a';
-  c.fillText('High', 420, 150); c.fillText('High', 420, 172); c.fillText('Very high', 420, 194);
-  c.fillStyle = '#8fb03a'; c.fillText('Blood pressure', 520, 150);
-  c.fillStyle = '#c9f24a'; c.font = 'bold 18px Consolas,monospace'; c.fillText('116/74', 520, 174);
-  c.font = '12px Consolas,monospace'; c.fillStyle = '#8fb03a';
-  c.fillText('Semen production rate', 26, 244);
-  c.fillStyle = '#c9f24a'; c.fillText('>> HIGH (boosted)', 210, 244);
-  c.fillStyle = '#8fb03a'; c.fillText('Status', 26, 290);
-  c.fillStyle = '#c9f24a'; c.fillText('SEATED · LOCKED', 90, 290);
-  c.strokeStyle = '#2c3d2e'; c.lineWidth = 2; c.strokeRect(210, 268, 240, 34);
-  c.fillStyle = '#7dff6a'; c.font = 'bold 16px Consolas,monospace'; c.fillText('CK7', 600, 300);
-  c.font = '10px Consolas,monospace'; c.fillStyle = '#8fb03a'; c.fillText('STATION', 596, 316);
-  screenTexObj = new THREE.CanvasTexture(cv);
-  return screenTexObj;
-}
-
-function buildStation() {
-  while (station.children.length) station.remove(station.children[0]);
-  shelfProps.shoe.length = 0; shelfProps.sock.length = 0;
-  const S = TORSO;
-  const bodyW = figW;
-  const seatW = Math.max(.2, bodyW * .82);
-  const podX = seatW / 2 + .40 * S;
-  const tmp = new THREE.Vector3();
-  const ankles = rBones.ankle.filter(Boolean).slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
-  const wrists = rBones.wrist.filter(Boolean).slice(0, 2).map(b => { b.getWorldPosition(tmp); return tmp.clone(); });
-  const ankleZ = ankles.length ? Math.max(...ankles.map(a => a.z)) : .46 * S;
-  const ankleX = ankles.length ? Math.max(...ankles.map(a => Math.abs(a.x))) : bodyW * .28;
-  const gy = feetY - .025 * S;
-  const seatY = pelvisY - .03 * S;
-  const headY = pelvisY + TORSO;
-  const frontWall = ankleZ + .16 * S;
-  const backWall = -.30 * S;
-  const baseFront = frontWall + .12 * S;
-  const baseBack = backWall - .14 * S;
-  const baseD = baseFront - baseBack, baseZ = (baseFront + baseBack) / 2;
-  const baseW = Math.max(.9, bodyW * 2.7);
-  const topY = headY + .52 * S;
-  const wallH = topY - gy;
-
-  // Sockel
-  panel(baseW, .10 * S, baseD, navyDark, 0, gy - .06 * S, baseZ);
-  panel(baseW * 1.01, .024 * S, baseD * 1.005, redDark, 0, gy - .014 * S, baseZ);
-  panel(baseW * .97, .012 * S, baseD * .96, navyMat, 0, gy - .002 * S, baseZ);
-  panel(baseW * .9, .016 * S, .04 * S, amberMat, 0, gy + .008 * S, baseFront - .05 * S);
-  [-1, 1].forEach(s => {
-    panel(.045 * S, .016 * S, baseD * .84, amberMat, s * baseW * .46, gy + .008 * S, baseZ);
-    panel(.06 * S, .055 * S, baseD * .92, steelMat, s * baseW * .49, gy - .04 * S, baseZ);
-    for (let i = -1; i <= 1; i += 2) cyl(.022, .022, .02, goldMat, s * baseW * .43, gy + .014 * S, baseZ + i * baseD * .4, 0, 0, 0, 8);
-    panel(.16 * S, .05 * S, baseD * .7, navyDark, s * baseW * .34, gy + .026 * S, baseZ);
-  });
-
-  // Sitz
-  panel(seatW, .07 * S, .34 * S, blackMat, 0, seatY + .035 * S, -.06 * S);
-  panel(seatW * 1.07, .026 * S, .36 * S, redMat, 0, seatY + .082 * S, -.06 * S);
-  panel(seatW * .9, .02 * S, .3 * S, redDark, 0, seatY + .096 * S, -.06 * S);
-  cyl(.03 * S, .03 * S, Math.max(.08, seatY - gy - .1 * S), steelMat, 0, (gy + .1 * S + seatY) / 2, -.1 * S);
-  panel(.16 * S, .06 * S, .14 * S, goldMat, 0, gy + .12 * S, -.1 * S);
-  // Rückenpolster
-  panel(seatW * .95, TORSO * .5, .05 * S, blackMat, 0, seatY + .26 * S, backWall + .06 * S);
-  panel(seatW * 1.02, TORSO * .5, .02 * S, redMat, 0, seatY + .26 * S, backWall + .02 * S);
-
-  // Seitentürme
-  [-1, 1].forEach(s => {
-    const px = s * podX;
-    panel(.24 * S, wallH * .72, .40 * S, redMat, px, gy + wallH * .36, .0);
-    panel(.2 * S, wallH * .62, .02 * S, navyDark, px, gy + wallH * .36, .21 * S);
-    panel(.14 * S, wallH * .5, .01 * S, blackMat, px, gy + wallH * .34, .225 * S);
-    slats(px, gy + wallH * .2, .23 * S, 4, .1 * S, .045 * S);
-    panel(.26 * S, .05 * S, .42 * S, goldMat, px, gy + wallH * .74, .0);
-    panel(.1 * S, .03 * S, .04 * S, ledMat, px, gy + wallH * .78, .19 * S);
-    panel(.2 * S, .06 * S, .2 * S, navyDark, px, gy + wallH * .06, .04 * S);
-    cable(new THREE.Vector3(px, gy + wallH * .7, .02 * S), new THREE.Vector3(0, topY, backWall + .12 * S), .09 * S, .008 * S, rubberMat);
-  });
-
-  // Armpolster
-  const podY = pelvisY + TORSO * .42;
-  [-1, 1].forEach(s => {
-    const px = s * podX * .74;
-    panel(.24 * S, .05 * S, .26 * S, navyDark, px, podY, frontWall * .55);
-    panel(.2 * S, .022 * S, .2 * S, padMat, px, podY + .034 * S, frontWall * .55);
-    [-1, 1].forEach(k => panel(.03 * S, .012 * S, .21 * S, steelMat, px + k * .09 * S, podY + .045 * S, frontWall * .55));
-    rod(new THREE.Vector3(s * podX, podY - .04 * S, .04 * S), new THREE.Vector3(px, podY - .02 * S, frontWall * .55), .012 * S, steelMat);
-    panel(.06 * S, .05 * S, .06 * S, blackMat, s * podX, podY - .04 * S, .04 * S);
-  });
-
-  // Frontwand mit Fußdurchführungen
-  panel(baseW * .84, wallH * .58, .06 * S, redMat, 0, gy + wallH * .29, frontWall);
-  panel(baseW * .7, wallH * .5, .03 * S, navyMat, 0, gy + wallH * .26, frontWall + .04 * S);
-  panel(baseW * .86, .03 * S, .1 * S, goldMat, 0, gy + wallH * .58, frontWall);
-  const gromY = ankles.length ? ankles.reduce((s, a) => s + a.y, 0) / ankles.length : feetY + .06 * S;
-  [-1, 1].forEach(s => {
-    const gx = s * ankleX;
-    cyl(.085 * S, .085 * S, .1 * S, goldMat, gx, gromY, frontWall, Math.PI / 2);
-    cyl(.068 * S, .068 * S, .12 * S, blackMat, gx, gromY, frontWall - .01 * S, Math.PI / 2);
-    panel(.22 * S, .22 * S, .02 * S, navyDark, gx, gromY, frontWall + .05 * S);
-    [-1, 1].forEach(k => panel(.024 * S, .2 * S, .03 * S, steelMat, gx + k * .115 * S, gromY, frontWall + .02 * S));
-  });
-
-  // Fußstöcke
-  [-1, 1].forEach(s => {
-    const fx = s * ankleX;
-    const fz = ankleZ + .06 * S;
-    panel(.19 * S, .028 * S, .3 * S, navyDark, fx, gy + .012 * S, fz);
-    panel(.15 * S, .014 * S, .26 * S, padMat, fx, gy + .03 * S, fz);
-    panel(.2 * S, .05 * S, .03 * S, blackMat, fx, gy + .04 * S, fz - .13 * S);
-    [-1, 1].forEach(k => panel(.02 * S, .03 * S, .27 * S, steelMat, fx + k * .095 * S, gy + .05 * S, fz));
-    slats(fx, gy + .014 * S, fz + .15 * S, 3, .13 * S, .022 * S);
-  });
-
-  // Überkopf-Bügel
-  panel(seatW * 1.5, .05 * S, .1 * S, redMat, 0, headY + .19 * S, backWall + .16 * S);
-  panel(seatW * 1.5, .014 * S, .02 * S, amberMat, 0, headY + .163 * S, backWall + .11 * S);
-  [-1, 1].forEach(s => {
-    cyl(.038 * S, .038 * S, .12 * S, rubberMat, s * seatW * .34, headY + .19 * S, backWall + .22 * S, Math.PI / 2);
-    rod(new THREE.Vector3(s * seatW * .34, headY + .19 * S, backWall + .1 * S),
-        new THREE.Vector3(s * seatW * .34, headY + .19 * S, backWall + .24 * S), .008 * S, steelMat);
-  });
-
-  // Ablage
-  const shelfZ = backWall - .02 * S;
-  panel(baseW * .9, .05 * S, .3 * S, navyMat, 0, topY + .02 * S, shelfZ);
-  panel(baseW * .92, .012 * S, .31 * S, steelMat, 0, topY + .05 * S, shelfZ);
-  panel(baseW * .5, .014 * S, .05 * S, ledMat, 0, topY - .01 * S, shelfZ + .14 * S);
-  [-1, 1].forEach(s => panel(.1 * S, .03 * S, .28 * S, redMat, s * baseW * .46, topY + .03 * S, shelfZ));
-  [-1, 1].forEach(s => {
-    const shoe = new THREE.Group();
-    shoe.position.set(s * baseW * .3, topY + .065 * S, shelfZ); shoe.rotation.y = s * .5; station.add(shoe);
-    shoe.add(new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .022 * S, .24 * S), shoeDark));
-    const up = new THREE.Mesh(new THREE.BoxGeometry(.095 * S, .055 * S, .21 * S), shoeMat); up.position.y = .03 * S; shoe.add(up);
-    const toe = new THREE.Mesh(new THREE.BoxGeometry(.09 * S, .05 * S, .07 * S), shoeMat); toe.position.set(0, .03 * S, .1 * S); shoe.add(toe);
-    const heel = new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .07 * S, .05 * S), shoeMat); heel.position.set(0, .04 * S, -.09 * S); shoe.add(heel);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.1 * S, .014 * S, .09 * S), shoeRed); stripe.position.set(0, .008 * S, .01 * S); shoe.add(stripe);
-    shelfProps.shoe.push(shoe);
-
-    const sock = new THREE.Group();
-    sock.position.set(s * baseW * .43, topY + .01 * S, shelfZ + .15 * S); station.add(sock);
-    const stube = new THREE.Mesh(new THREE.CylinderGeometry(.036 * S, .042 * S, .16 * S, 12), sockMat);
-    stube.position.y = -.06 * S; sock.add(stube);
-    const stoe = new THREE.Mesh(new THREE.SphereGeometry(.04 * S, 12, 10), sockMat);
-    stoe.scale.set(1, 1.4, .9); stoe.position.y = -.14 * S; sock.add(stoe);
-    shelfProps.sock.push(sock);
-  });
-
-  // Handgelenksbügel
-  wrists.forEach(w => {
-    const s = w.x > 0 ? 1 : -1;
-    rod(new THREE.Vector3(s * podX, w.y + .05 * S, .1 * S), new THREE.Vector3(w.x, w.y + .02 * S, w.z), .012 * S, steelMat);
-    const grip = new THREE.Mesh(new THREE.TorusGeometry(.05 * S, .014 * S, 8, 20), steelMat);
-    grip.position.copy(w); grip.rotation.x = Math.PI / 2; station.add(grip);
-    panel(.13 * S, .025 * S, .1 * S, navyDark, w.x, w.y - .055 * S, w.z);
-  });
-
-  // Konsole
-  const consY = gy + .3 * S;
-  rod(new THREE.Vector3(0, gy + .02 * S, baseFront - .02 * S), new THREE.Vector3(0, consY - .07 * S, baseFront + .06 * S), .012 * S, steelMat);
-  const consG = new THREE.Group();
-  consG.position.set(0, consY, baseFront + .06 * S);
-  consG.rotation.x = -.45;
-  station.add(consG);
-  consG.add(new THREE.Mesh(new THREE.BoxGeometry(.34 * S, .14 * S, .05 * S), navyMat));
-  const cScr = new THREE.Mesh(new THREE.PlaneGeometry(.28 * S, .1 * S), new THREE.MeshBasicMaterial({ map: screenTex() }));
-  cScr.position.z = .028 * S;
-  consG.add(cScr);
-
-  // Extractor
-  if (fluidAnchor) {
-    const hp = new THREE.Vector3(); fluidAnchor.getWorldPosition(hp);
-    const mountZ = frontWall - .01 * S;
-    panel(.11 * S, .055 * S, .1 * S, navyDark, hp.x, gy + wallH * .58 - .03 * S, mountZ);
-    rod(new THREE.Vector3(hp.x, gy + wallH * .58 - .06 * S, mountZ), new THREE.Vector3(hp.x, hp.y + .1 * S, mountZ), .013 * S, steelMat);
-    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(.03 * S, 12, 10), blackMat);
-    knuckle.position.set(hp.x, hp.y + .075 * S, mountZ); station.add(knuckle);
-    const mouthZ = hp.z + .07 * S;
-    const dev = new THREE.Mesh(new THREE.CylinderGeometry(.06 * S, .072 * S, .24 * S, 20), navyMat);
-    dev.position.set(hp.x, hp.y - .05 * S, mouthZ + .12 * S); dev.rotation.x = Math.PI / 2; station.add(dev);
-    const rimD = new THREE.Mesh(new THREE.TorusGeometry(.06 * S, .013 * S, 8, 22), goldMat);
-    rimD.position.set(hp.x, hp.y - .05 * S, mouthZ); rimD.rotation.x = Math.PI / 2; station.add(rimD);
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(.048 * S, .048 * S, .028 * S, 18), rubberMat);
-    mouth.position.set(hp.x, hp.y - .05 * S, mouthZ); mouth.rotation.x = Math.PI / 2; station.add(mouth);
-    const gtip = new THREE.Mesh(new THREE.SphereGeometry(.034 * S, 14, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf08a86, roughness: .45 }));
-    gtip.position.set(hp.x, hp.y - .05 * S, mouthZ - .012 * S); station.add(gtip);
-    panel(.05 * S, .018 * S, .03 * S, ledMat, hp.x + .07 * S, hp.y - .05 * S, mouthZ + .06 * S);
-  }
-
-  ring.scale.setScalar(Math.max(1, baseW / 1.4));
-}
-
-/* ---------- Ersatzfigur ---------- */
-const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-function mk(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, parent) {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
-  m.frustumCulled = false;
-  (parent || figRoot).add(m);
-  return m;
-}
-function ball(p, r, mat, sx = 1, sy = 1, sz = 1, parent) {
-  return mk(new THREE.SphereGeometry(r, 16, 12), mat, p.x, p.y, p.z, 0, 0, 0, sx, sy, sz, parent);
-}
-function tube(a, b, r1, r2, mat, bucket) {
-  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
-  if (len < 1e-5) return null;
-  const m = mk(new THREE.CylinderGeometry(r2, r1, len, 14, 1), mat, 0, 0, 0);
-  m.position.copy(a).addScaledVector(dir, .5);
-  m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir.normalize());
-  if (bucket) bucket.push(m);
-  return m;
-}
-function spike(x, y, z, len, r, mat, rx, ry, rz, parent) {
-  const m = mk(new THREE.ConeGeometry(r, len, 5), mat, x, y, z, rx, ry, rz, 1, 1, .68, parent);
-  m.rotation.order = 'ZYX';
-  return m;
-}
-function joint(name, x, y, z) {
-  const o = new THREE.Object3D();
-  o.name = name; o.position.set(x, y, z);
-  figRoot.add(o);
-  return o;
-}
-
-function buildKomano() {
-  figRoot = new THREE.Group();
-  fluidAnchor = joint('hips', 0, 0, 0);
-  bones.spine = joint('spine', 0, .13, .01);
-  rBones.chest.push(joint('chest', 0, .29, .005));
-  joint('neck', 0, .35, .01);
-  rBones.head = joint('head', 0, .52, .012); bones.head = rBones.head;
-
-  const hipsL = V3(-.085, -.01, .02), hipsR = V3(.085, -.01, .02);
-  const kneeL = V3(-.1, -.42, .06), kneeR = V3(.1, -.42, .06);
-  const ankL = V3(-.1, -.84, -.36), ankR = V3(.1, -.84, -.36);
-  const shL = V3(-.14, .325, 0), shR = V3(.14, .325, 0);
-  const elL = V3(-.185, .1, -.01), elR = V3(.185, .1, -.01);
-  const wrL = V3(-.2, -.155, .012), wrR = V3(.2, -.155, .012);
-
-  rBones.thigh.push(joint('thighL', hipsL.x, hipsL.y, hipsL.z), joint('thighR', hipsR.x, hipsR.y, hipsR.z));
-  rBones.calf.push(joint('calfL', kneeL.x, kneeL.y, kneeL.z), joint('calfR', kneeR.x, kneeR.y, kneeR.z));
-  rBones.ankle.push(joint('ankleL', ankL.x, ankL.y, ankL.z), joint('ankleR', ankR.x, ankR.y, ankR.z));
-  rBones.upperArm.push(joint('armL', shL.x, shL.y, shL.z), joint('armR', shR.x, shR.y, shR.z));
-  rBones.wrist.push(joint('wristL', wrL.x, wrL.y, wrL.z), joint('wristR', wrR.x, wrR.y, wrR.z));
-
-  ball(V3(0, -.005, 0), .118, skinMat, 1.16, 1, .86);
-  ball(V3(0, .12, .012), .1, skinMat, 1.1, 1.05, .82);
-  ball(V3(0, .23, .008), .105, skinMat, 1.16, 1, .8);
-  ball(V3(0, .3, .004), .122, skinMat, 1.2, .95, .78);
-  ball(V3(0, .335, 0), .135, skinMat, 1.22, .52, .74);
-  tube(V3(0, .33, .008), V3(0, .45, .012), .042, .038, skinMat);
-
-  [[shL, elL, wrL, -1], [shR, elR, wrR, 1]].forEach(([sh, el, wr, s]) => {
-    ball(sh, .05, skinMat, 1, 1, .95);
-    tube(sh, el, .046, .037, skinMat);
-    ball(el, .036, skinMat);
-    tube(el, wr, .036, .029, skinMat);
-    ball(wr, .029, skinMat, 1, 1.1, .85);
-    const hd = ball(V3(s * .204, -.2, .024), .03, skinMat, 1, 1.35, .72);
-    hd.rotation.z = -s * .1;
-  });
-
-  [[hipsL, kneeL, ankL], [hipsR, kneeR, ankR]].forEach(([hip, kn, an]) => {
-    ball(hip, .08, skinMat, 1, 1, 1);
-    tube(hip, kn, .075, .058, skinMat);
-    ball(kn, .06, skinMat);
-    tube(kn, an, .056, .034, skinMat);
-    ball(an, .03, skinMat, 1, .95, 1);
-    const foot = ball(V3(an.x, an.y - .012, an.z - .045), .034, skinMat, .95, .75, 1.3);
-    foot.rotation.x = -.08;
-  });
-
-  headGrp = new THREE.Group();
-  headGrp.position.set(0, .52, .012);
-  figRoot.add(headGrp);
-  const H = headGrp;
-  ball(V3(0, 0, 0), .085, skinMat, .93, 1.1, .96, H);
-  ball(V3(0, -.048, .016), .058, skinMat, 1, .92, 1.02, H);
-  ball(V3(0, -.072, .026), .036, skinMat, 1.05, .72, .92, H);
-  [-1, 1].forEach(s => {
-    ball(V3(s * .048, .004, .038), .032, skinDeep, .85, 1.15, .95, H);
-    ball(V3(s * .077, .002, .004), .018, skinMat, .5, 1.3, .9, H);
-  });
-  [-1, 1].forEach(s => {
-    mk(new THREE.SphereGeometry(.019, 12, 10), eyeDark, s * .034, .008, .072, 0, 0, 0, 1, 1.25, .42, H);
-    mk(new THREE.SphereGeometry(.013, 12, 10), eyeIris, s * .034, .007, .077, 0, 0, 0, 1, 1.25, .42, H);
-    mk(new THREE.SphereGeometry(.0062, 8, 8), eyeDark, s * .034, .007, .081, 0, 0, 0, 1, 1.2, .4, H);
-    mk(new THREE.SphereGeometry(.0045, 6, 6), eyeGlow, s * .039, .015, .083, 0, 0, 0, 1, 1, .5, H);
-    mk(new THREE.BoxGeometry(.04, .0075, .006), hairDeep, s * .036, .038, .072, 0, 0, s * .2, 1, 1, 1, H);
-  });
-  mk(new THREE.ConeGeometry(.0085, .019, 4), skinDeep, 0, -.014, .085, Math.PI / 2, 0, 0, 1, 1, .8, H);
-  mk(new THREE.BoxGeometry(.02, .0055, .004), tipMat, 0, -.045, .079, 0, 0, 0, 1, 1, 1, H);
-
-  mk(new THREE.SphereGeometry(.092, 20, 14, 0, Math.PI * 2, 0, Math.PI * .58), hairMat,
-    0, .006, -.008, -.05, 0, 0, 1.02, 1.06, 1.03, H);
-  ball(V3(0, -.028, -.028), .086, hairDeep, .98, .95, 1.02, H);
-  ball(V3(0, -.058, -.03), .05, hairDeep, 1.5, .8, .9, H);
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2 + .24;
-    const sx = Math.cos(a), sz = Math.sin(a);
-    const n = Math.sin(i * 12.9898) * .5 + .5;
-    spike(sx * .078, .052 + Math.abs(sz) * .012, sz * .072, .085 + n * .07, .026, i % 4 === 0 ? hairDeep : hairMat, sz * .62 - .2, 0, -sx * .5, H);
-  }
-  [-1, 1].forEach(s => {
-    spike(s * .046, .028, .062, .11, .024, hairMat, 2.3, 0, s * .2, H);
-    spike(s * .082, -.02, .026, .12, .017, hairMat, 2.95, 0, s * .12, H);
-  });
-  spike(0, .05, .075, .11, .02, hairLight, 2.45, 0, 0, H);
-  [-1, 1].forEach(s => {
-    spike(s * .048, .082, -.004, .125, .03, hairDeep, -.18, 0, -s * .3, H);
-    spike(s * .049, .078, .01, .085, .017, tipMat, -.18, 0, -s * .3, H);
-  });
-  mk(new THREE.SphereGeometry(.062, 18, 12, 0, Math.PI * 2, Math.PI * .42, Math.PI * .3), shirtMat, 0, -.03, .026, 0, 0, 0, 1.05, 1, .95, H);
-  mk(new THREE.TorusGeometry(.052, .012, 8, 20), goldBit, 0, -.086, 0, Math.PI / 2, 0, 0, 1, 1, .9, H);
-
-  tailGrp = new THREE.Group();
-  tailGrp.position.set(0, -.02, -.085);
-  figRoot.add(tailGrp);
-  let prev = V3(0, -.02, -.015);
-  for (let i = 0; i < 7; i++) {
-    const nx = V3(prev.x + Math.sin(i * 1.7) * .012, prev.y - .046 + i * .006, prev.z - .062 + i * .005);
-    const rr = .036 - i * .0036;
-    tube(prev, nx, rr, Math.max(.011, rr - .004), i > 4 ? tailTip : i > 1 ? tailFur : tailBase, dress.tail);
-    ball(nx, Math.max(.011, rr - .004), i > 4 ? tailTip : i > 1 ? tailFur : tailBase, 1, 1, 1, tailGrp);
-    prev = nx;
-  }
-
-  tube(V3(0, -.07, .088), V3(0, -.098, .268), .031, .026, skinMat, dress.bottom);
-  ball(V3(0, -.1, .278), .027, tipMat);
-  [-1, 1].forEach(s => ball(V3(s * .036, -.072, .095), .033, skinMat, 1, .95, 1.05));
-
-  mk(new THREE.CylinderGeometry(.126, .132, .105, 20), pantsMat, 0, .055, 0, 0, 0, 0, 1.18, 1, .9);
-  ball(V3(0, -.025, -.02), .122, pantsMat, 1.18, .95, .92);
-  [[hipsL, kneeL, ankL], [hipsR, kneeR, ankR]].forEach(([hip, kn, an]) => {
-    tube(hip, kn, .085, .066, pantsMat, dress.bottom);
-    ball(kn, .068, pantsDark);
-    tube(kn, an, .066, .042, pantsMat, dress.bottom);
-  });
-
-  [ankL, ankR].forEach(p => {
-    const tb = tube(V3(p.x, p.y, p.z), V3(p.x, p.y + .1, p.z + .004), .044, .044, sockMat, dress.socks);
-    if (tb) tb.userData.roll = true;
-    const toe = ball(V3(p.x, p.y - .012, p.z - .05), .036, sockMat, .95, .8, 1.35);
-    toe.userData.roll = false;
-    dress.socks.push(toe);
-  });
-  [ankL, ankR].forEach(p => {
-    const x = p.x, y = p.y, z = p.z - .02;
-    dress.shoes.push(mk(new THREE.BoxGeometry(.082, .022, .225), shoeDark, x, y - .028, z));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.08, .05, .2), shoeMat, x, y, z));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.075, .046, .06), shoeMat, x, y + .006, z - .088));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.082, .07, .046), shoeMat, x, y + .018, z + .09));
-    dress.shoes.push(mk(new THREE.BoxGeometry(.084, .014, .085), shoeRed, x, y - .01, z - .012));
-  });
-
-  dress.top.push(mk(new THREE.CylinderGeometry(.128, .126, .2, 20, 1, true), shirtMat, 0, .245, .008, 0, 0, 0, 1.16, 1, .86));
-  dress.top.push(mk(new THREE.CylinderGeometry(.152, .16, .36, 24, 1, true, .62, Math.PI * 2 - 1.24), jacketMat,
-    0, .215, .004, 0, 0, 0, 1, 1, .82));
-  dress.top.push(mk(new THREE.TorusGeometry(.158, .012, 6, 26), jacketTrim, 0, .06, .004, Math.PI / 2, 0, 0, 1, 1, .82));
-  [[shL, elL, wrL, -1], [shR, elR, wrR, 1]].forEach(([sh, el, wr, s]) => {
-    ball(sh, .056, jacketMat, 1, 1, .95);
-    tube(sh, el, .052, .043, jacketMat, dress.top);
-    tube(el, wr, .041, .034, jacketMat, dress.top);
-    dress.top.push(mk(new THREE.SphereGeometry(.033, 12, 10), gloveMat, s * .203, -.198, .025, 0, 0, 0, 1, 1.3, .75));
-  });
-
-  return figRoot;
-}
-
-function buildGroin() {
-  if (!fluidAnchor) return;
-  if (groin) fluidAnchor.remove(groin);
-  groin = new THREE.Group();
-  groin.position.set(0, -.05, .075);
-  groin.scale.setScalar(1 / figK);
-  fluidAnchor.add(groin);
-  const sack = new THREE.Mesh(new THREE.SphereGeometry(.042, 14, 12), skinDeep);
-  sack.scale.set(1, .92, .8); sack.position.set(0, -.028, .012); groin.add(sack);
-  const shaft = new THREE.Mesh(new THREE.CapsuleGeometry(.026, .085, 6, 12), skinMat);
-  shaft.rotation.x = Math.PI / 2; shaft.position.set(0, .002, .055); groin.add(shaft);
-  const glans = new THREE.Mesh(new THREE.SphereGeometry(.028, 14, 12), tipMat);
-  glans.scale.set(1, 1, 1.12); glans.position.set(0, .004, .1); groin.add(glans);
-  groin.visible = false;
-}
-
-/* ---------- Organe: Tentakel, Greifarme, Sockengreifer ---------- */
-const TENTACLE_FILE = 'eldritch_horror_H_R_Gigerr_creature_0615040619_refine.glb';
-let tentacleSrc = null, tentacleTried = false;
-let organs = null;
-const tentacles = [], mechArms = [], sockArms = [];
-
-function loadTentacleSource() {
-  if (tentacleTried) return;
-  tentacleTried = true;
-  new GLTFLoader().load(encodeURI(TENTACLE_FILE),
-    g => {
-      tentacleSrc = g.scene;
-      tentacleSrc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
-      if (organs) buildOrgans();
-    },
-    undefined,
-    () => { tentacleTried = true; });
-}
-
-function segMesh(r1, r2, mat) {
-  const geo = new THREE.CylinderGeometry(r1, r2, 1, 10);
-  geo.translate(0, .5, 0);
-  const m = new THREE.Mesh(geo, mat);
-  m.frustumCulled = false;
-  return m;
-}
-function placeSeg(mesh, from, to) {
-  const dir = new THREE.Vector3().subVectors(to, from);
-  const len = dir.length() || 1e-4;
-  mesh.position.copy(from);
-  mesh.scale.y = len;
-  mesh.quaternion.setFromUnitVectors(AY, dir.normalize());
-}
-
-function buildSockArms(S, gy, frontWall) {
-  sockArms.length = 0;
-  const ankles = rBones.ankle.filter(Boolean).slice(0, 2).map(b => { const v = new THREE.Vector3(); b.getWorldPosition(v); return v; });
-  if (!ankles.length) return;
-  ankles.forEach(a => {
-    const side = a.x > 0 ? 1 : -1;
-    const base = new THREE.Vector3(a.x + side * .12 * S, gy + .01 * S, frontWall + .03 * S);
-    const root = new THREE.Group();
-    organs.add(root);
-
-    const mount = new THREE.Mesh(new THREE.CylinderGeometry(.032 * S, .042 * S, .05 * S, 12), navyDark);
-    mount.position.copy(base); mount.rotation.z = side * .3; root.add(mount);
-    const swivel = new THREE.Mesh(new THREE.SphereGeometry(.026 * S, 12, 10), blackMat);
-    swivel.position.copy(base); root.add(swivel);
-
-    const upper = segMesh(.017 * S, .021 * S, navyDark); root.add(upper);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(.02 * S, 10, 8), blackMat); root.add(elbow);
-    const fore = segMesh(.012 * S, .016 * S, steelMat); root.add(fore);
-
-    const hand = new THREE.Group(); root.add(hand);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(.048 * S, .052 * S, .02 * S), steelMat);
-    palm.position.y = -.02 * S; hand.add(palm);
-    const jaws = [];
-    [-1, 1].forEach(g => {
-      const jaw = new THREE.Group();
-      jaw.position.set(g * .018 * S, -.04 * S, 0);
-      hand.add(jaw);
-      const f1 = new THREE.Mesh(new THREE.CapsuleGeometry(.0065 * S, .028 * S, 4, 8), navyDark);
-      f1.position.y = -.015 * S; f1.rotation.z = -g * .42; jaw.add(f1);
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(.0075 * S, 8, 6), padMat);
-      pad.position.set(-g * .005 * S, -.032 * S, 0); jaw.add(pad);
-      jaws.push(jaw);
-    });
-
-    const start = a.clone().add(new THREE.Vector3(0, .19 * S, 0));
-    const end = a.clone().add(new THREE.Vector3(0, -.03 * S, .14 * S));
-    sockArms.push({ base, start, end, side, upper, fore, elbow, hand, jaws, reach: 0, retract: 0, root, reacted: false });
-  });
-}
-
-function updateSockArms(dt, now) {
-  sockArms.forEach((arm, i) => {
-    const pull = clamp((i === 0 ? S.sockR : S.sockL) / 100, 0, 1);
-    const wantReach = pull > .001 && arm.retract < .6 ? 1 : 0;
-    arm.reach += (wantReach - arm.reach) * Math.min(1, dt * 4);
-    arm.retract += ((pull >= .999 ? 1 : 0) - arm.retract) * Math.min(1, dt * 2.6);
-    const vis = arm.reach > .01;
-    arm.root.visible = vis;
-    if (!vis) return;
-
-    if (pull > .42 && !arm.reacted) {
-      arm.reacted = true;
-      fireReact(Math.random() < .5 ? 'gasp' : 'twitch', .9);
-      moan(.5, rnd(.95, 1.2), 'gasp');
-    }
-    if (pull < .18) arm.reacted = false;
-
-    const tug = Math.sin(now * 8.5 + i * 2) * .004 * (1 - arm.retract);
-    const sockPt = new THREE.Vector3().lerpVectors(arm.start, arm.end, pull);
-    sockPt.x += arm.side * .04 * TORSO;
-    sockPt.y += tug;
-    const park = arm.base.clone().add(new THREE.Vector3(arm.side * .06 * TORSO, .18 * TORSO, .02 * TORSO));
-    const f = arm.reach * (1 - arm.retract);
-    const target = park.clone().lerp(sockPt, f);
-    target.y += Math.sin(now * 21 + i * 2) * .0012 * arm.reach;
-    target.x += Math.sin(now * 14 + i) * .0009 * arm.reach;
-
-    const mid = arm.base.clone().lerp(target, .55);
-    mid.x += arm.side * .075 * TORSO;
-    mid.y += .05 * TORSO;
-
-    placeSeg(arm.upper, arm.base, mid);
-    placeSeg(arm.fore, mid, target);
-    arm.elbow.position.copy(mid);
-    arm.elbow.scale.setScalar(1 + Math.sin(now * 3) * .03);
-    arm.hand.position.copy(target);
-    arm.hand.quaternion.setFromUnitVectors(AY, new THREE.Vector3(0, -1, -.18).normalize());
-    arm.hand.rotateZ(Math.sin(now * 5 + i) * .05);
-    const grip = clamp((arm.reach - .72) * 3.6, 0, 1) * (1 - arm.retract);
-    arm.jaws.forEach((j, k) => { j.rotation.z = (k ? -1 : 1) * grip * .8; });
-  });
-}
-
-function buildOrgans() {
-  if (organs) { scene.remove(organs); organs.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  organs = new THREE.Group(); scene.add(organs);
-  tentacles.length = 0; mechArms.length = 0;
-  const S = TORSO, bodyW = figW, baseW = Math.max(.9, bodyW * 2.7);
-  const gy = feetY - .025 * S, headY = pelvisY + TORSO, topY = headY + .52 * S;
-  const podX = (bodyW * .82) / 2 + .40 * S, wallH = topY - gy;
-  const ankZ = rBones.ankle.filter(Boolean).map(b => { const v = new THREE.Vector3(); b.getWorldPosition(v); return v.z; });
-  const frontWall = (ankZ.length ? Math.max(...ankZ) : .46 * S) + .16 * S;
-
-  [-1, 1].forEach(s => {
-    [0, 1].forEach(k => {
-      const root = new THREE.Group();
-      root.position.set(s * (baseW * .31 - k * .045 * S), gy + .02 * S, .18 * S + k * .05 * S);
-      root.rotation.set(-.06 * k, s * .34, s * .2);
-      organs.add(root);
-
-      if (tentacleSrc) {
-        const c = skClone(tentacleSrc);
-        const bb = new THREE.Box3().setFromObject(c);
-        const h = bb.getSize(new THREE.Vector3()).y || 1;
-        c.scale.setScalar(.5 * S / h);
-        c.position.y = -(bb.min.y * (.5 * S / h));
-        c.rotation.y = rnd(0, 6.28);
-        root.add(c);
-        tentacles.push({ joints: [root], phase: rnd(0, 6.28), speed: rnd(.4, .7), amp: .16, node: c });
-        return;
-      }
-
-      const joints = []; let parent = root, r = .034 * S;
-      for (let i = 0; i < 9; i++) {
-        const j = new THREE.Group(); j.position.y = i ? .062 * S : 0; parent.add(j);
-        const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * .8, r, .07 * S, 9), i % 2 ? tentDark : tentMat);
-        seg.position.y = .034 * S; j.add(seg);
-        const pad = new THREE.Mesh(new THREE.SphereGeometry(r * .5, 8, 6), padMat);
-        pad.position.set(s * r * .75, .02 * S, 0); j.add(pad);
-        joints.push(j); parent = j; r *= .9;
-      }
-      tentacles.push({ joints, phase: rnd(0, 6.28), speed: rnd(.55, .95), amp: .1 });
-    });
-  });
-
-  [-1, 1].forEach(s => {
-    const root = new THREE.Group();
-    root.position.set(s * podX, gy + wallH * .5, .12 * S);
-    root.rotation.set(.15, 0, s * .55);
-    organs.add(root);
-    const joints = []; let parent = root, r = .03 * S;
-    for (let i = 0; i < 4; i++) {
-      const j = new THREE.Group(); j.position.y = i ? .1 * S : 0; parent.add(j);
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * .8, r, .1 * S, 10), i % 2 ? steelMat : navyDark);
-      seg.position.y = .05 * S; j.add(seg);
-      const hinge = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 10, 8), blackMat);
-      hinge.position.y = .1 * S; j.add(hinge);
-      joints.push(j); parent = j; r *= .86;
-    }
-    const tip = new THREE.Group(); tip.position.y = .1 * S; parent.add(tip);
-    if (s > 0) {
-      const feather = new THREE.Mesh(new THREE.ConeGeometry(.018 * S, .16 * S, 6), padMat);
-      feather.position.y = .08 * S; feather.rotation.x = .2; tip.add(feather);
-    } else {
-      [-1, 1].forEach(g => {
-        const jaw = new THREE.Mesh(new THREE.BoxGeometry(.012 * S, .075 * S, .02 * S), steelMat);
-        jaw.position.set(g * .014 * S, .04 * S, 0); jaw.rotation.z = -g * .18; tip.add(jaw);
-      });
-    }
-    mechArms.push({ joints, phase: rnd(0, 6.28), amp: .085, grip: tip });
-  });
-
-  buildSockArms(S, gy, frontWall);
-}
-
-/* ---------- Knochenauswahl: genau zwei pro Glied ---------- */
-const LIMB_RULES = {
-  thigh: [
-    [/thigh(?!.*twist)/i, 6], [/upper_?leg/i, 5], [/upleg/i, 5],
-    [/^leg$/i, 3], [/\bleg\b(?!.*lower)/i, 2]
-  ],
-  calf: [
-    [/calf(?!.*twist)/i, 6], [/shin/i, 5], [/lower_?leg/i, 5], [/leg_?lower/i, 5], [/knee/i, 3]
-  ],
-  ankle: [
-    [/^(ankle|foot)$/i, 6], [/ankle(?!.*twist)/i, 5], [/\bfoot\b/i, 4], [/toe_?base/i, 2]
-  ],
-  upperArm: [
-    [/upper_?arm(?!.*twist)/i, 6], [/arm_?upper/i, 5], [/shoulder/i, 4], [/clavicle/i, 2]
-  ]
+const BONE_KEYS = {
+  thigh:  ['thigh', 'upleg', 'upperleg', 'upper_leg', 'leg_l', 'femur'],
+  calf:   ['calf', 'shin', 'lowleg', 'lowerleg', 'lower_leg', 'leg'],
+  ankle:  ['ankle', 'foot', 'feet'],
+  upperArm: ['upperarm', 'arm_l', 'shoulder', 'clavicle', 'upper_arm'],
+  foreArm: ['forearm', 'lowerarm', 'elbow', 'arm'],
+  spine:  ['spine', 'chest', 'torso']
 };
-function boneScore(name, rules) {
-  let best = 0;
-  for (const [re, w] of rules) if (re.test(name) && w > best) best = w;
-  if (/twist|roll|helper|ik|_end|nub/i.test(name)) best -= 2;
-  return best;
-}
-function boneDepth(b) {
-  let d = 0, p = b.parent;
-  while (p) { d++; p = p.parent; }
-  return d;
-}
-function pickPair(list, rules) {
-  const scored = list.map(b => {
-    const p = new THREE.Vector3(); b.getWorldPosition(p);
-    return { b, s: boneScore(b.name, rules), d: boneDepth(b), x: p.x };
-  }).filter(o => o.s > 0);
-  scored.sort((a, b) => (b.s - a.s) || (a.d - b.d));
-  const left = scored.filter(o => o.x <= 0)[0];
-  const right = scored.filter(o => o.x > 0)[0];
-  return [left ? left.b : null, right ? right.b : null];
+
+function findBone(rig, key, side) {
+  if (!rig) return null;
+  const keys = BONE_KEYS[key] || [key];
+  let best = null, bestScore = -1;
+  rig.traverse(o => {
+    if (!o.isBone) return;
+    const n = _norm(o.name);
+    let sc = 0;
+    for (const k of keys) if (n.includes(k)) sc += 3;
+    if (!sc) return;
+    const sd = sideOf(o.name);
+    if (side && sd === side) sc += 4;
+    else if (side && sd && sd !== side) sc -= 2;
+    if (sc > bestScore) { bestScore = sc; best = o; }
+  });
+  return bestScore > 0 ? best : null;
 }
 
-/* ---------- Pose, weiche Haltung, Reaktionen ---------- */
-const POSE = {
-  _default: { thigh: -1.2, calf: 1.45, ankle: -.08, armZ: 1.1, armX: -.72, spread: .17 },
-  itto: { thigh: -1.26, calf: 1.52, ankle: -.1, armZ: 1.22, armX: -.68, spread: .2 },
-  orc: { thigh: -1.24, calf: 1.5, ankle: -.1, armZ: 1.2, armX: -.7, spread: .2 },
-  troll: { thigh: -1.26, calf: 1.54, ankle: -.12, armZ: 1.24, armX: -.68, spread: .22 },
-  zandalari: { thigh: -1.24, calf: 1.5, ankle: -.1, armZ: 1.2, armX: -.7, spread: .2 },
-  kultiran: { thigh: -1.18, calf: 1.44, ankle: -.08, armZ: 1.14, armX: -.74, spread: .16 },
-  eldritch: { thigh: -1.18, calf: 1.44, ankle: -.08, armZ: 1.14, armX: -.74, spread: .16 }
-};
-let poseState = null;
+function rigScore(rig) {
+  let sc = 0;
+  for (const k of Object.keys(BONE_KEYS)) {
+    if (findBone(rig, k, 'L')) sc++;
+    if (findBone(rig, k, 'R')) sc++;
+  }
+  return sc;
+}
 
+const _q = new THREE.Quaternion();
 function rotateWorld(bone, axis, angle) {
-  const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+  if (!bone) return;
+  const parent = bone.parent;
+  if (!parent) return;
+  parent.updateWorldMatrix(true, false);
   const pq = new THREE.Quaternion();
-  bone.parent.getWorldQuaternion(pq);
-  bone.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
-  bone.updateMatrixWorld(true);
+  parent.getWorldQuaternion(pq);
+  const inv = pq.clone().invert();
+  const localAxis = axis.clone().applyQuaternion(inv).normalize();
+  _q.setFromAxisAngle(localAxis, angle);
+  bone.quaternion.premultiply(_q);
 }
 
-function applyPose(P) {
-  rBones.thigh.forEach((b, i) => {
-    if (!b) return;
-    rotateWorld(b, AX, P.thigh);
-    rotateWorld(b, AY, (i ? 1 : -1) * P.spread);
-  });
-  rBones.calf.forEach(b => { if (b) rotateWorld(b, AX, P.calf); });
-  rBones.ankle.forEach(b => { if (b) rotateWorld(b, AX, P.ankle); });
-  rBones.upperArm.forEach((b, i) => {
-    if (!b) return;
-    const p = new THREE.Vector3(); b.getWorldPosition(p);
-    rotateWorld(b, AZ, p.x > 0 ? -P.armZ : P.armZ);
-    rotateWorld(b, AX, P.armX);
-  });
-  model.updateMatrixWorld(true);
-}
-function ankleY() {
-  const ys = rBones.ankle.filter(Boolean).map(b => { const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y; });
-  return ys.length ? Math.min(...ys) : NaN;
-}
-function headY() { const p = new THREE.Vector3(); if (bones.head) bones.head.getWorldPosition(p); return p.y; }
+const AX = new THREE.Vector3(1, 0, 0);
+const AY = new THREE.Vector3(0, 1, 0);
+const AZ = new THREE.Vector3(0, 0, 1);
 
-function poseSeated() {
-  const P = { ...(POSE[currentFig] || POSE._default) };
-  poseState = P;
-  if (!rBones.thigh.filter(Boolean).length) { captureSoft(); return; }
-  applyPose(P);
-  const top = headY(), hip = fluidAnchor ? fluidAnchor.getWorldPosition(new THREE.Vector3()).y : top - 1;
-  const torso = Math.max(.1, top - hip);
-  const want = hip - torso * 1.06;
-  for (let i = 0; i < 14; i++) {
-    const a = ankleY();
-    if (!isFinite(a)) break;
-    const diff = a - want;
-    if (Math.abs(diff) < torso * .04) break;
-    P.calf = clamp(P.calf + (diff > 0 ? .08 : -.08), .4, 2.4);
-    applyPose(P);
+const POSE = { thigh: -1.44, calf: 1.1, ankle: 0.34, armZ: 0.5, armX: -0.5, spread: 0.14, torso: -0.05 };
+const poseState = { ...POSE };
+const poseBase = new Map();
+
+function capturePose(rig) {
+  poseBase.clear();
+  rig.traverse(o => { if (o.isBone) poseBase.set(o, o.quaternion.clone()); });
+}
+
+function applyPose() {
+  const rig = state.rig;
+  if (!rig) return;
+  poseBase.forEach((q, b) => b.quaternion.copy(q));
+
+  const p = poseState;
+  rotateWorld(findBone(rig, 'spine', ''), AX, p.torso);
+
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? 1 : -1;
+    rotateWorld(findBone(rig, 'thigh', side), AX, p.thigh);
+    rotateWorld(findBone(rig, 'thigh', side), AZ, s * p.spread);
+    rotateWorld(findBone(rig, 'calf', side), AX, p.calf);
+    rotateWorld(findBone(rig, 'ankle', side), AX, p.ankle);
+    rotateWorld(findBone(rig, 'upperArm', side), AZ, s * p.armZ);
+    rotateWorld(findBone(rig, 'upperArm', side), AX, p.armX);
+    rotateWorld(findBone(rig, 'foreArm', side), AX, 0.22);
   }
-  captureSoft();
 }
 
-const softBase = [];
-function captureSoft() {
-  softBase.length = 0;
-  const push = b => { if (b) softBase.push({ b, q: b.quaternion.clone() }); };
-  push(bones.spine); push(rBones.chest[0]); push(bones.head); push(bones.jaw);
-  rBones.upperArm.forEach(push); rBones.thigh.forEach(push);
-  rBones.calf.forEach(push); rBones.ankle.forEach(push); rBones.wrist.forEach(push);
+/* ---------------------------------------------------------------- figure */
+const loader = new GLTFLoader();
+let loadTotal = 0, loadDone = 0;
+const figGroup = new THREE.Group();
+world.add(figGroup);
+
+function updateLoadTxt() {
+  $('#loadTxt').textContent = `${(loadDone / 1e6).toFixed(1)} / ${(loadTotal / 1e6).toFixed(1)} MB`;
 }
 
-const REACTIONS = ['twitch', 'gasp', 'away', 'shrug', 'shudder', 'sag', 'curl'];
-let react = { id: '', t: 0, dur: 1, amp: 0 };
-let reactTimer = 1.6;
-function fireReact(id, amp = 1) {
-  react.id = id; react.t = 0; react.dur = rnd(.55, 1.5); react.amp = amp;
+function measure(obj) {
+  const bb = new THREE.Box3().setFromObject(obj);
+  const size = bb.getSize(new THREE.Vector3());
+  MEAS.height = clamp(size.y || 1.7, 0.9, 2.6);
+  MEAS.hipW = clamp(size.x * 0.24, 0.12, 0.34);
+  MEAS.hipY = MEAS.height * 0.54;
+  MEAS.shoulderY = MEAS.height * 0.82;
+  MEAS.torso = clamp(MEAS.height * 0.3, 0.3, 0.6);
 }
 
-function softLayer(now) {
-  if (!softBase.length) return;
-  softBase.forEach(o => o.b.quaternion.copy(o.q));
-  const br = Math.sin(now * 1.75) * .5 + .5;
-  const ex = clamp(tickle * .8 + feetT * .6 + S.pleasure / 190, 0, 1.4);
-  const rot = (b, ax, a) => { if (b) rotateWorld(b, ax, a); };
+function placeFigure(obj, rig) {
+  const k = clamp(1.62 / MEAS.height, 0.45, 2.4);
+  obj.scale.setScalar(k);
+  obj.position.set(0, 0, 0);
+  figGroup.add(obj);
+  figGroup.position.set(0, 0, -0.22);
 
-  rot(bones.spine, AX, -.011 * br + .022 * ex);
-  rot(rBones.chest[0], AX, -.007 * br - .008 * ex);
-  rot(bones.head, AX, .009 * br - .016 * ex);
-  rot(bones.head, AZ, Math.sin(now * .62) * .035);
-  rot(bones.head, AY, Math.sin(now * .41) * .05);
-  rBones.upperArm.forEach((b, i) => {
-    const s = i ? 1 : -1;
-    rot(b, AZ, s * (.022 * br + .03 * ex));
-    rot(b, AX, Math.sin(now * .8 + i) * .018);
-  });
-  rBones.wrist.forEach((b, i) => rot(b, AX, Math.sin(now * 1.3 + i * 2) * .06 * (.3 + ex)));
-  rBones.thigh.forEach((b, i) => rot(b, AX, Math.sin(now * .7 + i * 1.4) * .012));
-  rBones.ankle.forEach((b, i) => rot(b, AX, Math.sin(now * 1.1 + i) * .03 * (.2 + ex)));
+  if (rig) {
+    capturePose(rig);
+    applyPose();
+  }
 
-  if (react.t < react.dur) {
-    const k = clamp(react.t / react.dur, 0, 1);
-    const env = Math.sin(Math.PI * k) * react.amp;
-    switch (react.id) {
-      case 'twitch':
-        rBones.calf.forEach((b, i) => rot(b, AX, (i ? 1 : -1) * .085 * env));
-        rot(bones.spine, AZ, Math.sin(react.t * 40) * .03 * env);
-        break;
-      case 'gasp':
-        rot(bones.head, AX, -.24 * env); rot(rBones.chest[0], AX, -.11 * env);
-        break;
-      case 'away':
-        rot(bones.head, AY, .55 * env); rot(bones.head, AZ, -.12 * env);
-        break;
-      case 'shrug':
-        rBones.upperArm.forEach((b, i) => rot(b, AZ, (i ? 1 : -1) * .22 * env));
-        break;
-      case 'shudder': {
-        const j = Math.sin(react.t * 52) * .055 * env;
-        rot(bones.spine, AZ, j); rot(bones.head, AZ, -j * 1.7);
-        break;
-      }
-      case 'sag':
-        rot(bones.spine, AX, .17 * env); rot(bones.head, AX, .1 * env);
-        rBones.upperArm.forEach((b, i) => rot(b, AZ, (i ? 1 : -1) * .1 * env));
-        break;
-      case 'curl':
-        rBones.ankle.forEach((b, i) => rot(b, AX, (i ? -1 : 1) * .45 * env));
-        break;
+  // settle feet onto stocks after posing
+  const bb = new THREE.Box3().setFromObject(obj);
+  const drop = S.footY - bb.min.y;
+  if (isFinite(drop)) figGroup.position.y = clamp(drop, -0.4, 0.9);
+  updateSocks();
+}
+
+function buildProxy() {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc9a58a, roughness: 0.7 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.44, 8, 18), skin);
+  torso.position.y = 1.0; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 16), skin);
+  head.position.y = 1.4; head.castShadow = true; g.add(head);
+  for (const s of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.34, 6, 12), skin);
+    leg.position.set(s * 0.11, 0.62, 0.2); leg.rotation.x = -1.35; leg.castShadow = true; g.add(leg);
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.14, 6, 12), skin);
+    foot.position.set(s * 0.11, 0.46, 0.48); foot.rotation.x = 1.45; foot.castShadow = true; g.add(foot);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), skin);
+    arm.position.set(s * 0.28, 0.98, 0.02); arm.rotation.z = s * 0.35; arm.castShadow = true; g.add(arm);
+  }
+  return g;
+}
+
+async function loadFigure(name) {
+  if (!name) return;
+  figGroup.clear();
+  state.rig = null;
+  state.proxy = false;
+
+  try {
+    const gltf = await new Promise((res, rej) => {
+      loader.load(
+        name,
+        g => res(g),
+        e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
+        err => rej(err)
+      );
+    });
+
+    const root = gltf.scene;
+    root.traverse(o => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isSkinnedMesh) o.skeleton.pose();
+    });
+
+    let rig = null;
+    root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) rig = o.skeleton.bones[0] || null; });
+    let holder = root;
+    if (rig && rigScore(rig) >= 8) {
+      holder = skClone(root);
+      let r2 = null;
+      holder.traverse(o => { if (o.isSkinnedMesh && o.skeleton) r2 = o.skeleton.bones[0] || null; });
+      state.rig = r2;
+    } else {
+      state.rig = rig;
+    }
+
+    measure(holder);
+    placeFigure(holder, state.rig);
+    state.figure = holder;
+    $('#figErr') && ($('#figErr').textContent = '');
+  } catch (err) {
+    console.warn('Figur fehlerhaft:', name, err);
+    state.proxy = true;
+    const p = buildProxy();
+    measure(p);
+    placeFigure(p, null);
+    state.figure = p;
+    toast(tr('figErr'));
+  }
+  updateSocks();
+}
+
+/* ---------------------------------------------------------------- tools */
+const toolGroup = new THREE.Group();
+world.add(toolGroup);
+const toolParts = {};
+let toolHit = null;
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+
+const toolMats = {
+  finger: new THREE.MeshStandardMaterial({ color: 0xe8b9a0, roughness: 0.72 }),
+  feather: new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.9 }),
+  bristle: new THREE.MeshStandardMaterial({ color: 0x8a6b4a, roughness: 0.95 }),
+  ebristle: new THREE.MeshStandardMaterial({ color: 0x9fb6ff, emissive: 0x3a5cff, emissiveIntensity: 1.2 }),
+  oil: new THREE.MeshStandardMaterial({ color: 0xd9c98a, roughness: 0.2, metalness: 0.1 })
+};
+
+function buildTools() {
+  // fingers
+  const hand = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.1), toolMats.finger);
+  palm.castShadow = true; hand.add(palm);
+  const fingers = [];
+  for (let i = 0; i < 5; i++) {
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.05, 4, 8), toolMats.finger);
+    f.position.set(-0.036 + i * 0.018, 0.03, 0.02);
+    f.rotation.x = -0.35 + Math.random() * 0.1;
+    f.castShadow = true;
+    hand.add(f); fingers.push(f);
+  }
+  toolParts.fingers = { obj: hand, fingers };
+
+  // feather
+  const feather = new THREE.Group();
+  const quill = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.22, 6), toolMats.bristle);
+  quill.rotation.z = 0.3; feather.add(quill);
+  const vane = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.2, 1, 6), toolMats.feather);
+  vane.rotation.set(-Math.PI / 2, 0.3, 0);
+  vane.position.set(0.03, 0.08, 0);
+  vane.material.side = THREE.DoubleSide;
+  feather.add(vane);
+  toolParts.feather = { obj: feather };
+
+  // brush
+  const brush = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.24, 10), darkMat);
+  brush.add(handle);
+  const bristles = [];
+  for (let i = 0; i < 26; i++) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.004, 0.06, 5), toolMats.bristle);
+    const a = Math.random() * Math.PI * 2;
+    b.position.set(Math.cos(a) * 0.018, -0.14, Math.sin(a) * 0.018);
+    b.rotation.set(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25);
+    brush.add(b); bristles.push(b);
+  }
+  toolParts.brush = { obj: brush, bristles };
+
+  // e-brush
+  const eb = new THREE.Group();
+  const ebHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.22, 10), steelMat);
+  eb.add(ebHandle);
+  const ebHead = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), ledMat);
+  ebHead.position.y = -0.13;
+  eb.add(ebHead);
+  const ebBristles = [];
+  for (let i = 0; i < 16; i++) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.004, 0.05, 5), toolMats.ebristle);
+    const a = Math.random() * Math.PI * 2;
+    b.position.set(Math.cos(a) * 0.016, -0.165, Math.sin(a) * 0.016);
+    eb.add(b); ebBristles.push(b);
+  }
+  toolParts.ebrush = { obj: eb, head: ebHead, bristles: ebBristles };
+
+  // oil
+  const oil = new THREE.Group();
+  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.12, 12), toolMats.oil);
+  oil.add(bottle);
+  const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 10), steelMat);
+  nozzle.position.y = -0.08;
+  oil.add(nozzle);
+  toolParts.oil = { obj: oil };
+
+  for (const k in toolParts) {
+    toolParts[k].obj.visible = false;
+    toolGroup.add(toolParts[k].obj);
+  }
+  refreshTool();
+}
+
+function refreshTool() {
+  for (const k in toolParts) toolParts[k].obj.visible = k === state.tool;
+  $$('#toolbar .tool').forEach(el => el.classList.toggle('on', el.dataset.tool === state.tool));
+}
+
+function updateTools(dt) {
+  const o = toolParts[state.tool];
+  if (!o) return;
+  const vib = state.tool === 'ebrush' ? 0.012 : 0.003;
+  o.obj.position.set(toolHit ? toolHit.x : 0, (toolHit ? toolHit.y : 0.9) + 0.03, toolHit ? toolHit.z : 0.2);
+  o.obj.position.x += Math.sin(now() * 62) * vib;
+  o.obj.position.y += Math.cos(now() * 74) * vib;
+  o.obj.rotation.set(Math.PI * 0.55, now() * 0.4, 0);
+  if (o.bristles) o.bristles.forEach((b, i) => { b.rotation.z = Math.sin(now() * 9 + i) * 0.14; });
+  if (o.head) o.head.material.emissiveIntensity = 1.4 + Math.sin(now() * 12) * 0.9;
+}
+
+/* ---------------------------------------------------------------- reactions */
+const REACTIONS = ['giggle', 'gasp', 'twist', 'arch', 'shiver', 'kick', 'sock'];
+let reactT = 0, reactId = '';
+const softBase = new Map();
+
+function captureSoft(rig) {
+  softBase.clear();
+  if (!rig) return;
+  rig.traverse(o => { if (o.isBone) softBase.set(o, o.quaternion.clone()); });
+}
+
+function fireReact(id) {
+  reactId = id; reactT = 1;
+  moan(id);
+}
+
+function softLayer(dt) {
+  const rig = state.rig;
+  if (!rig) return;
+  const idle = Math.sin(now() * 1.1) * 0.012 + Math.sin(now() * 0.53) * 0.008;
+  const sp = findBone(rig, 'spine', '');
+  if (sp) rotateWorld(sp, AX, idle * (1 + state.pleasure * 0.02));
+
+  if (reactT > 0) {
+    reactT = Math.max(0, reactT - dt * 1.15);
+    const e = Math.sin(reactT * Math.PI) * reactT;
+    const amp = e * (0.05 + state.pleasure * 0.0015);
+    for (const side of ['L', 'R']) {
+      const s = side === 'L' ? 1 : -1;
+      const th = findBone(rig, 'thigh', side);
+      const ca = findBone(rig, 'calf', side);
+      const ua = findBone(rig, 'upperArm', side);
+      if (reactId === 'kick') rotateWorld(th, AX, -amp * 3);
+      if (reactId === 'twist') rotateWorld(th, AZ, s * amp * 1.4);
+      if (reactId === 'shiver') { rotateWorld(ca, AX, Math.sin(now() * 34) * amp); rotateWorld(ua, AZ, s * Math.sin(now() * 30) * amp); }
+      if (reactId === 'arch') rotateWorld(ua, AZ, -s * amp * 1.6);
+      if (reactId === 'gasp' || reactId === 'giggle') rotateWorld(ua, AX, amp * 1.2);
+      if (reactId === 'sock') rotateWorld(ca, AX, amp * 1.8);
     }
   }
 }
 
-function registerBones(m) {
-  const cand = { thigh: [], calf: [], ankle: [], upperArm: [] };
-  const boneList = [];
-  m.traverse(c => {
-    if (c.isMesh) { c.frustumCulled = false; const s = classify(c.name); if (s) outfit[s].push(c); }
-    if (!c.isBone) return;
-    boneList.push(c);
-    const n = c.name;
-    for (const k in cand) if (boneScore(n, LIMB_RULES[k]) > 0) cand[k].push(c);
-    if (/(spine|chest)/i.test(n) && !bones.spine) bones.spine = c;
-    if (/(jaw|chin)/i.test(n)) bones.jaw = c;
-    if (/(hand|wrist)/i.test(n)) rBones.wrist.push(c);
-    if (/chest/i.test(n)) rBones.chest.push(c);
-    if (/head/i.test(n)) { rBones.head = c; bones.head = c; }
-    if (/(pelvis|hips)/i.test(n) && !fluidAnchor) fluidAnchor = c;
-  });
-  rBones.thigh = pickPair(cand.thigh, LIMB_RULES.thigh);
-  rBones.calf = pickPair(cand.calf, LIMB_RULES.calf);
-  rBones.ankle = pickPair(cand.ankle, LIMB_RULES.ankle);
-  rBones.upperArm = pickPair(cand.upperArm, LIMB_RULES.upperArm);
-  if (!bones.head) { const c = boneList.find(b => /head/i.test(b.name)); if (c) { bones.head = c; rBones.head = c; } }
-  if (!fluidAnchor) { const c = boneList.find(b => /(pelvis|hips|root)/i.test(b.name)); if (c) fluidAnchor = c; }
-  if (!rBones.ankle.filter(Boolean).length) {
-    rBones.ankle = boneList.filter(b => /(foot|toe)/i.test(b.name)).slice(0, 2);
-  }
+/* ---------------------------------------------------------------- audio */
+let ac = null, master = null;
+function audio() {
+  if (ac) return ac;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain();
+  master.gain.value = 0.16;
+  master.connect(ac.destination);
+  return ac;
 }
 
-/* ---------- Zustand ---------- */
-const S = {
-  pleasure: 0, urge: 0, semenMl: 0, semenCount: 0, urineMl: 0, urineCount: 0,
-  caughtY: 0, caughtW: 0, cap: 145, gear: 0,
-  front: false, back: false, odor: false, collect: false,
-  foot: 'on', sockL: 0, sockR: 0, touch: 'auto', sole: 'hand',
-  lockedPulse: false, lockedSpray: false, infinite: false,
-  frozen: false, running: false, pouring: 0, cleanUI: false, feed: false, mist: 'gradual',
-  rigged: true
-};
-let hoverZone = null, mood = 0, tickle = 0, feetT = 0;
-let sockAnim = null;
-
-function finish(m, isGlb) {
-  model = m;
-  model.rotation.y = 0;
-  model.updateMatrixWorld(true);
-  const bb = new THREE.Box3().setFromObject(model);
-  const size = bb.getSize(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.y, size.z);
-  if (!isFinite(maxDim) || maxDim < .001) throw new Error('Modell ohne Ausdehnung');
-  model.scale.setScalar(2.2 / maxDim);
-  model.updateMatrixWorld(true);
-  if (isGlb) registerBones(model);
-  const score = rigScore();
-  S.rigged = score >= 6;
-  if (S.rigged) poseSeated();
-  fit(S.rigged);
-  group.add(model);
-  placeZones();
-  buildStation();
-  buildOrgans();
-  loadTentacleSource();
-  if (fluidAnchor) buildGroin();
-  floor.position.y = feetY - .1;
-  ring.position.y = feetY - .098;
-  S.sockL = 0; S.sockR = 0; sockAnim = null; syncSockSliders();
-  clearSteam();
-  setFoot('on', true);
-  refreshTool();
-  hint(S.rigged ? t('figHint') : t('noRig'), !S.rigged);
-  boot();
+function moan(style) {
+  const c = audio();
+  const o = c.createOscillator();
+  const g = c.createGain();
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass'; f.Q.value = 3.2;
+  o.type = style === 'gasp' ? 'sawtooth' : 'sine';
+  const t0 = c.currentTime;
+  const base = style === 'gasp' ? 380 : style === 'giggle' ? 620 : 300;
+  o.frequency.setValueAtTime(base, t0);
+  o.frequency.exponentialRampToValueAtTime(base * (style === 'giggle' ? 1.5 : 0.72), t0 + 0.42);
+  f.frequency.setValueAtTime(base * 2.2, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+  o.connect(f); f.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0 + 0.55);
 }
 
-/* ---------- Interaktion ---------- */
-const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
-let dragging = false, down = { x: 0, y: 0 };
-function pick(e) {
+/* ---------------------------------------------------------------- interaction */
+const _plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.15);
+const _hit = new THREE.Vector3();
+
+function onPointer(e) {
+  if (!state.running) return;
   ptr.x = (e.clientX / innerWidth) * 2 - 1;
   ptr.y = -(e.clientY / innerHeight) * 2 + 1;
   ray.setFromCamera(ptr, camera);
-  return ray.intersectObjects(hitboxes, false)[0] || null;
+  if (ray.ray.intersectPlane(_plane, _hit)) {
+    toolHit = _hit.clone();
+    state.pleasure = clamp(state.pleasure + 1.1 * state.speed, 0, 100);
+    $('#pleBar').style.width = state.pleasure + '%';
+    if (Math.random() < 0.09) fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)]);
+    if (Math.random() < 0.28) spawnSteam(_hit.clone(), 3);
+  }
 }
-stage.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; dragging = true; stage.classList.add('drag'); });
-addEventListener('pointerup', e => {
-  dragging = false; stage.classList.remove('drag');
-  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !model) return;
-  const hit = pick(e);
-  if (!hit) return;
-  const z = hit.object.userData.zone;
-  if (!S.lockedPulse) S.urge = clamp(S.urge + 6 * z.sens, 0, 100);
-  mood = clamp(mood + .4, 0, 1);
-  fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)], rnd(.6, 1));
-  moan(clamp(z.sens / 3, .2, 1), rnd(.9, 1.15), Math.random() < .4 ? 'gasp' : 'voice');
-});
-stage.addEventListener('pointermove', e => {
-  if (dragging || !model) { toolGroup.visible = false; hoverZone = null; return; }
-  const hit = pick(e);
-  if (hit) {
-    hoverZone = hit.object.userData.zone;
-    toolGroup.visible = true;
-    toolGroup.scale.setScalar(figK);
-    toolGroup.position.copy(hit.point).add(new THREE.Vector3(0, .075 * figK, .035 * figK));
-    toolGroup.lookAt(hit.point.clone().add(new THREE.Vector3(0, 0, 1)));
-  } else { hoverZone = null; toolGroup.visible = false; }
-});
+renderer.domElement.addEventListener('pointermove', onPointer);
+renderer.domElement.addEventListener('pointerdown', e => { audio(); onPointer(e); });
 
-/* ---------- Simulation ---------- */
-let toastT = 0;
-function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); toastT = 2.2; }
-
-function ejaculate(white) {
-  if (white) {
-    S.semenCount++; S.semenMl += 2.4;
-    if (S.collect) S.caughtW = Math.min(S.cap - S.caughtY, S.caughtW + 2.2);
-  } else {
-    S.urineCount++; S.urineMl += 3.2;
-    if (S.collect) S.caughtY = Math.min(S.cap - S.caughtW, S.caughtY + 3.4);
-  }
-  moan(1, white ? .9 : 1.15, 'voice');
-  fireReact('shudder', 1);
-  if (fluidAnchor) {
-    const p = new THREE.Vector3(); fluidAnchor.getWorldPosition(p);
-    addStain(p.x, p.z + .1, .05 + Math.random() * .03, white ? 0xf3f1e6 : 0xf0d98a);
-    spawnSteam(16, { x: p.x, y: p.y - .02, z: p.z + .12, r: .05, h: .05, rise: .2 });
-  }
-  if (S.caughtY + S.caughtW >= S.cap) toast(t('full'));
-}
-
-function tick(dt) {
-  const nav = { auto: 1, circle: 1.25, hook: 1.45, tap: 1.7 }[S.touch];
-  if (hoverZone && !S.lockedPulse) S.urge = clamp(S.urge + 2 * hoverZone.sens * dt, 0, 100);
-  if (S.front && !S.lockedPulse) {
-    ZONES.filter(z => z.grp === 'belly').forEach(z => {
-      S.urge = clamp(S.urge + z.sens * (z.id === 'navel' ? nav : 1) * dt, 0, 100);
-    });
-  }
-  if (S.back) {
-    ZONES.filter(z => z.grp === 'soles').forEach(z => {
-      const mult = (S.odor ? 1.7 : 1) * (S.sole === 'paddle' ? 1.5 : S.sole === 'electric' ? 1.3 : 1);
-      if (!S.lockedPulse) S.urge = clamp(S.urge + 1.3 * z.sens * mult * dt, 0, 100);
-      feetT = Math.min(1, feetT + dt * 1.6);
-    });
-  }
-  if (hoverZone) { tickle = Math.min(1, tickle + dt * 1.4); mood = Math.min(1, mood + dt); }
-  if (!S.lockedPulse) S.urge = Math.max(0, S.urge - .9 * dt);
-
-  if (S.urge >= 100 && !S.lockedPulse) { S.urge = 0; ejaculate(false); }
-  if (S.gear > 0) {
-    const take = Math.min(S.urge, S.gear * 5 * dt);
-    S.urge -= take;
-    S.pleasure = clamp(S.pleasure + take * .5, 0, 100);
-    if (S.pleasure >= 100 && !S.lockedPulse) { S.pleasure = 0; ejaculate(true); }
-  }
-  S.pleasure = Math.max(0, S.pleasure - .4 * dt);
-  tickle *= .95; feetT *= .94; mood *= .98;
-
-  reactTimer -= dt;
-  if (reactTimer <= 0) {
-    const heat = clamp(tickle * 1.7 + feetT * 1.5 + (S.front ? .5 : 0) + (S.back ? .6 : 0) + S.pleasure / 150, 0, 2.2);
-    reactTimer = rnd(1.7, 4.4) / (.5 + heat);
-    fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)], rnd(.45, 1));
-    if (Math.random() < .55) moan(rnd(.2, .65), rnd(.82, 1.22), Math.random() < .5 ? 'breath' : 'voice');
-  }
-
-  const sweat = clamp(exertion(), 0, 1);
-  skinMat.roughness = .62 - sweat * .3;
-  skinDeep.roughness = .65 - sweat * .3;
-
-  $('amount').textContent = Math.round(S.pleasure) + '%';
-  $('urge').textContent = Math.round(S.urge) + '%';
-  $('fill').style.transform = `scaleX(${S.pleasure / 100})`;
-  $('urgeFill').style.transform = `scaleX(${S.urge / 100})`;
-  $('semenMl').textContent = S.semenMl.toFixed(1);
-  $('semenCount').textContent = S.semenCount;
-  $('urineMl').textContent = S.urineMl.toFixed(1);
-  $('urineCount').textContent = S.urineCount;
-  const total = S.caughtY + S.caughtW;
-  $('catchMl').textContent = total.toFixed(1) + ' / ' + S.cap + ' mL';
-  $('catchFill').style.background = `linear-gradient(90deg, var(--amber) ${S.caughtY / Math.max(1, total) * 100}%, #fff5e6 0)`;
-  $('catchFill').style.transform = `scaleX(${total / S.cap})`;
-  $('pleasureGauge').classList.toggle('active', S.gear > 0 || hoverZone !== null);
-  $('urgeGauge').classList.toggle('active', S.back || S.front);
-}
-function exertion() {
-  return tickle * .55 + feetT * .45 + S.pleasure / 190 + (S.odor ? .15 : 0);
-}
-
-/* ---------- Debug ---------- */
-const dbg = $('dbg');
-function updateDbg() {
-  if (!document.body.classList.contains('dbg')) return;
-  const names = k => rBones[k].filter(Boolean).map(b => b.name).join(', ') || '—';
-  dbg.textContent =
-    `fig ${currentFig}  rig ${S.rigged ? 'ok' : 'FEHLT'}  figK ${figK.toFixed(3)}  figW ${figW.toFixed(3)}  feet ${feetY.toFixed(3)}\n` +
-    `thigh ${names('thigh')}\ncalf ${names('calf')}\nankle ${names('ankle')}\n` +
-    `pose ${poseState ? poseState.calf.toFixed(2) : '-'}  gear ${S.gear}  foot ${S.foot}\n` +
-    `sock L${S.sockL} R${S.sockR}  arms ${sockArms.length}  react ${react.id}  mist ${S.mist}`;
-}
-
-/* ---------- Loop ---------- */
+/* ---------------------------------------------------------------- loop */
 const clock = new THREE.Clock();
-let tc = 0;
-function loop() {
-  requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), .05);
-  tc += dt;
 
-  if (sockAnim) {
-    sockAnim.t += dt;
-    const k = clamp(sockAnim.t / sockAnim.dur, 0, 1);
-    const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    S.sockL = S.sockR = Math.round(e * 100);
-    syncSockSliders(); sockState();
-    if (k >= 1) { sockAnim = null; setFoot('off'); }
-  }
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = now();
 
-  if (model && !S.frozen) tick(dt);
-  if (model) {
-    softLayer(tc);
-    if (headGrp) headGrp.rotation.z = Math.sin(tc * 7) * .05 * mood;
-    if (tailGrp) {
-      tailGrp.rotation.z = Math.sin(tc * .8) * .16 + Math.sin(tc * 2.3) * .05;
-      tailGrp.rotation.x = Math.sin(tc * 1.1) * .07;
-    }
-    group.position.y = Math.sin(tc * 1.75) * .0022;
-    group.rotation.z = Math.sin(tc * .55) * .004;
-    updateDbg();
-  }
-  updateSteam(dt);
-
-  if (organs && organs.visible) {
-    const ex = 1 + tickle * 1.4 + feetT * .9;
-    tentacles.forEach(tt => {
-      if (tt.node) {
-        tt.node.rotation.z = Math.sin(tc * tt.speed + tt.phase) * tt.amp * ex;
-        tt.node.rotation.x = Math.cos(tc * tt.speed * .8 + tt.phase) * tt.amp * .5 * ex;
-        return;
-      }
-      tt.joints.forEach((j, i) => {
-        const a = tt.amp * (0.28 + i * .14) * ex;
-        j.rotation.z = Math.sin(tc * tt.speed + tt.phase + i * .55) * a;
-        j.rotation.x = Math.cos(tc * tt.speed * .78 + tt.phase + i * .42) * a * .7;
-      });
-    });
-    mechArms.forEach(ma => {
-      ma.joints.forEach((j, i) => {
-        j.rotation.z = Math.sin(tc * .82 + ma.phase + i * .85) * ma.amp * ex;
-        j.rotation.x = Math.sin(tc * .57 + ma.phase + i * .65) * ma.amp * .8 * ex;
-      });
-      if (ma.grip) ma.grip.rotation.z = Math.sin(tc * 2.6 + ma.phase) * .45;
-    });
-    updateSockArms(dt, tc);
-  }
-
-  if (toolGroup.visible) {
-    const vib = S.sole === 'electric' ? .0035 : .0009;
-    toolGroup.rotation.z = Math.sin(tc * 18) * .1 + Math.sin(tc * 90) * vib;
-    toolGroup.position.y += Math.sin(tc * 16) * .0006;
-    const wig = Math.sin(tc * 11);
-    toolFingers.forEach((chain, i) => chain.forEach((j, k) => {
-      j.rotation.x = .24 + k * .16 + wig * .1 * (1 + k * .4) * (i % 2 ? -1 : 1);
-    }));
-    toolBristles.forEach(b => { b.rotation.y = tc * (S.sole === 'electric' ? 9 : 1.2); });
-    toolLeds.forEach(l => { l.material.emissiveIntensity = 1.2 + Math.sin(tc * 24) * 1.1; });
-  }
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
-  if (S.pouring > 0) {
-    S.pouring -= dt;
-    if (S.pouring <= 0) { S.caughtY = 0; S.caughtW = 0; $('catchStep').textContent = t('notPickedUp'); }
-  }
   controls.update();
+
+  if (state.running) {
+    state.pleasure = Math.max(0, state.pleasure - dt * 3.4);
+    state.stamina = clamp(1 - state.pleasure / 140, 0.15, 1);
+    $('#pleBar').style.width = state.pleasure + '%';
+    $('#stamTxt').textContent = Math.round(state.stamina * 100);
+
+    for (const tt of tentacles) {
+      const pts = tt.base.map((p, i) => p.clone().add(new THREE.Vector3(
+        Math.sin(t * 1.3 + tt.phase + i * 0.4) * 0.03 * i,
+        Math.cos(t * 1.1 + tt.phase + i * 0.3) * 0.02 * i,
+        Math.sin(t * 0.9 + tt.phase + i * 0.5) * 0.03 * i
+      )));
+      tt.mesh.geometry.dispose();
+      tt.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 8, false);
+    }
+  }
+
+  if (state.rig) {
+    applyPose();
+    softLayer(dt);
+  }
+  updateSocks();
+  updateSockArms(dt);
+  updateSteam(dt);
+  updateTools(dt);
+
+  if ($('#dbg').classList.contains('on')) {
+    $('#dbg').textContent =
+      `fig=${state.figName}\nproxy=${state.proxy}\nrig=${!!state.rig}\n` +
+      `bones=${state.rig ? state.rig.bones.length : 0}\n` +
+      `pose thigh=${poseState.thigh.toFixed(2)} calf=${poseState.calf.toFixed(2)}\n` +
+      `socks=${state.sockLeft}\npleasure=${state.pleasure.toFixed(1)}`;
+  }
+
   renderer.render(scene, camera);
-  if (S.feed) $('feedCanvas').getContext('2d').drawImage(renderer.domElement, 0, 0, 864, 486);
+  requestAnimationFrame(animate);
 }
 
-/* ---------- Kameras ---------- */
-const CAMS = {
-  wide: [[0, .1, 3.3], [0, -.5, .1]], front: [[0, .1, 2.4], [0, -.45, .1]],
-  side: [[2.6, .1, .1], [0, -.45, .1]], rear: [[0, -.05, -2.5], [0, -.35, 0]],
-  face: [[0, .05, 1.0], [0, .02, .1]], belly: [[0, -.4, 1.05], [0, -.45, .1]],
-  pants: [[0, -.6, 1.1], [0, -.6, .1]], feet: [[0, -.85, 1.15], [0, -.9, .45]],
-  shoes: [[0, -.9, 1.0], [0, -.92, .4]], toes: [[0, -.88, .86], [0, -.9, .45]],
-  top: [[0, 1.9, .9], [0, -.4, .15]]
-};
-function goto(name) {
-  const c = CAMS[name] || CAMS.wide;
-  camera.position.set(...c[0]);
-  controls.target.set(...c[1]);
-}
-function boot() { $('start').hidden = true; goto('wide'); }
-function setView(name) {
-  document.querySelectorAll('#views button').forEach(x => x.setAttribute('aria-pressed', x.dataset.cam === name));
-  goto(name);
+/* ---------------------------------------------------------------- UI */
+function start() {
+  if (state.running) return;
+  state.running = true;
+  $('#startWin').style.display = 'none';
+  toast(tr('started'));
+  audio();
 }
 
-/* ---------- Figuren ---------- */
-const FIGURES = [
-  { id: 'komano', file: 'komano.glb' },
-  { id: 'diluc', file: 'Diluc_SegsUltimate.glb' },
-  { id: 'fyrakk', file: 'Fyrakk_IK_v1-3.glb' },
-  { id: 'gorou', file: 'Gorou_UrNPi9O.glb' },
-  { id: 'iridikron', file: 'Iridikron_IK_v1-2.glb' },
-  { id: 'itto', file: 'Itto_v-1.glb' },
-  { id: 'kultiran', file: 'Kultiran_base_IKv1-3.glb' },
-  { id: 'orc', file: 'Orc_base_IK_v1-7.glb' },
-  { id: 'seth', file: 'Seth_Lowell_SegsUltimate_4.5.glb' },
-  { id: 'sunspot', file: 'Sunspot_NSFW_V2.glb' },
-  { id: 'troll', file: 'TrollM_v1.0.glb' },
-  { id: 'wan', file: 'Wan.glb' },
-  { id: 'wise', file: 'Wise_Swimwear_Outfit_SegsUltimate_4.4.glb' },
-  { id: 'xiao', file: 'Xiao_GooEngine16.glb' },
-  { id: 'xingqiu', file: 'Xingqiu_SegsUltimate_1Ln8PdI.glb' },
-  { id: 'zandalari', file: 'Zandalari_base_IK_v1-4.glb' },
-  { id: 'bonnie', file: 'rckke_toy_bonnie_clothes.glb' },
-  { id: 'proxy', file: null }
+function stop() {
+  state.running = false;
+  toast(tr('stopped'));
+}
+
+const CANDIDATES = [
+  'komano.glb', 'bonnie.glb', 'xbot.glb', 'chibi.glb', 'girl.glb', 'manato.glb',
+  'komano2.glb', 'male.glb', 'female.glb', 'ayaka.glb', 'hu_tao.glb', 'raiden.glb',
+  'nahida.glb', 'klee.glb', 'ganyu.glb', 'keqing.glb', 'mona.glb'
 ];
-let currentFig = null, loadToken = 0;
 
-function fillFigureSelect() {
-  const sel = $('figure');
-  sel.textContent = '';
-  FIGURES.forEach(f => {
-    const o = document.createElement('option');
-    o.value = f.id;
-    o.textContent = f.id === 'proxy' ? t('figure') + ' (Ersatz)' : f.id.charAt(0).toUpperCase() + f.id.slice(1);
-    sel.appendChild(o);
-  });
-}
-
-function clearFigure() {
-  if (model) { group.remove(model); model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  model = null; figRoot = null; headGrp = null; tailGrp = null; fluidAnchor = null; groin = null;
-  hitboxes.forEach(h => group.remove(h)); hitboxes = [];
-  Object.keys(rBones).forEach(k => { if (Array.isArray(rBones[k])) rBones[k].length = 0; else rBones[k] = null; });
-  bones.head = null; bones.spine = null; bones.jaw = null;
-  Object.keys(outfit).forEach(k => { outfit[k].length = 0; });
-  Object.keys(dress).forEach(k => { dress[k].length = 0; });
-  if (organs) { scene.remove(organs); organs.traverse(o => { if (o.geometry) o.geometry.dispose(); }); organs = null; }
-  tentacles.length = 0; mechArms.length = 0; sockArms.length = 0;
-  softBase.length = 0; sockAnim = null; poseState = null;
-  shelfProps.shoe.length = 0; shelfProps.sock.length = 0;
-  while (station.children.length) station.remove(station.children[0]);
-  while (stains.children.length) stains.remove(stains.children[0]);
-  clearSteam();
-  toolGroup.visible = false; hoverZone = null;
-}
-
-function attempt(m, isGlb) {
-  try { finish(m, isGlb); report(''); return; }
-  catch (err) {
-    report(err.message + '\n' + String(err.stack || '').split('\n').slice(1, 3).join('\n'));
-  }
-  try {
-    clearFigure();
-    finish(buildKomano(), false);
-    report(t('fellBack') + ' ' + err.message);
-    hint(t('fellBack'), true);
-  } catch (e2) {
-    $('title06').textContent = t('failed');
-    $('start').hidden = false;
-    report(e2.message);
+async function fillFigs() {
+  const lists = [$('#figList'), $('#figList2')];
+  lists.forEach(l => l.innerHTML = '');
+  const ok = [];
+  await Promise.all(CANDIDATES.map(async n => {
+    try {
+      const r = await fetch(n, { method: 'HEAD' });
+      if (r.ok) ok.push(n);
+    } catch (_) {}
+  }));
+  ok.sort();
+  const all = ['__proxy__', ...ok];
+  for (const l of lists) {
+    for (const n of all) {
+      const b = document.createElement('button');
+      b.textContent = n === '__proxy__' ? tr('proxy') : n.replace('.glb', '');
+      if (n === state.figName || (n === '__proxy__' && state.proxy)) b.classList.add('sel');
+      b.onclick = () => {
+        state.figName = n === '__proxy__' ? '' : n;
+        localStorage.setItem('catcher_fig', state.figName);
+        $$('.figs button').forEach(x => x.classList.remove('sel'));
+        b.classList.add('sel');
+        if (n === '__proxy__') { figGroup.clear(); const p = buildProxy(); measure(p); placeFigure(p, null); state.figure = p; }
+        else loadFigure(n);
+      };
+      l.appendChild(b);
+    }
   }
 }
 
-function loadFigure(id) {
-  const fig = FIGURES.find(f => f.id === id) || FIGURES[0];
-  currentFig = fig.id;
-  try { localStorage.setItem('catcher.fig', fig.id); } catch (e) {}
-  $('figure').value = fig.id;
-  const token = ++loadToken;
-  clearFigure();
-  report('');
-  hint(t('figHint'), false);
-  $('start').hidden = false;
-  $('download06').style.width = '4%';
-  $('amount06').textContent = '0%';
-  $('title06').textContent = 'Lade ' + fig.id + ' …';
-  $('size06').textContent = fig.file || 'Prozedural';
-  if (!fig.file) { setTimeout(() => { if (token === loadToken) attempt(buildKomano(), false); }, 120); return; }
-  const timer = setTimeout(() => {
-    if (token !== loadToken) return;
-    report('Zeitüberschreitung bei ' + fig.file);
-    $('title06').textContent = t('hang');
-  }, 45000);
-  new GLTFLoader().load(encodeURI(fig.file),
-    g => {
-      if (token !== loadToken) return;
-      clearTimeout(timer);
-      $('download06').style.width = '100%';
-      $('amount06').textContent = '100%';
-      attempt(g.scene, true);
-    },
-    e => { if (token === loadToken && e.total) $('download06').style.width = Math.round(e.loaded / e.total * 92) + '%'; },
-    err => {
-      if (token !== loadToken) return;
-      clearTimeout(timer);
-      report('Konnte ' + fig.file + ' nicht laden. ' + (err && err.message ? err.message : ''));
-      $('title06').textContent = t('figMissing');
-      $('download06').style.width = '100%';
-      try { finish(buildKomano(), false); report(t('fellBack')); } catch (e) {}
-    });
-}
+$('#btnStart').onclick = start;
+$('#btnStop').onclick = stop;
+$('#btnLang').onclick = () => { lang = lang === 'de' ? 'en' : 'de'; localStorage.setItem('catcher_lang', lang); applyLang(); };
+$('#btnDbg').onclick = () => $('#dbg').classList.toggle('on');
+$('#btnSettings').onclick = () => { $('#settingsWin').style.display = 'grid'; };
+$('#btnClose').onclick = () => { $('#settingsWin').style.display = 'none'; };
+$('#btnMist').onclick = e => { state.mist = !state.mist; e.currentTarget.classList.toggle('on', state.mist); };
+$('#btnSocks').onclick = e => { state.socksOn = !state.socksOn; e.currentTarget.classList.toggle('on', state.socksOn); };
+$('#btnSpeed').onclick = () => { state.speed = state.speed >= 2 ? 0.6 : state.speed + 0.7; toast('x' + state.speed.toFixed(1)); };
+$$('#toolbar .tool').forEach(el => el.onclick = () => { state.tool = el.dataset.tool; refreshTool(); });
 
-/* ---------- UI ---------- */
-$('figure').onchange = e => loadFigure(e.target.value);
-$('language').onchange = e => applyLang(e.target.value);
-
-document.querySelectorAll('#views button').forEach(b => {
-  b.onclick = () => setView(b.dataset.cam);
-});
-
-$('lockPulse').onclick = e => { S.lockedPulse = !S.lockedPulse; e.currentTarget.setAttribute('aria-checked', S.lockedPulse); };
-$('lockSpray').onclick = e => {
-  const v = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !v);
-  S.lockedSpray = !v;
-};
-$('infinitePulse').onclick = e => {
-  const v = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !v);
-  S.infinite = !v;
-  S.lockedPulse = !v;
-  $('lockPulse').setAttribute('aria-checked', !v);
-};
-$('organs').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !on);
-  if (organs) organs.visible = !on;
-};
-$('front').onclick = e => {
-  S.front = !S.front;
-  e.currentTarget.setAttribute('aria-checked', S.front);
-  if (S.front && S.foot === 'on') setFoot('socks');
-};
-$('back').onclick = e => {
-  if (S.foot === 'on') return;
-  S.back = !S.back;
-  e.currentTarget.setAttribute('aria-checked', S.back);
-};
-$('shoe').onclick = e => { S.odor = !S.odor; e.currentTarget.setAttribute('aria-checked', S.odor); };
-$('collect').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !on);
-  S.collect = !on;
-  if (on && S.caughtY + S.caughtW > 0) { S.pouring = 1.6; $('catchStep').textContent = t('pouring'); }
-  else if (!on) $('catchStep').textContent = t('notPickedUp');
-};
-
-function setGear(v) {
-  if (v > 0 && !S.lower) return;
-  S.gear = v;
-  $('slide').value = v;
-  $('slide').style.setProperty('--level', (v / 3 * 100) + '%');
-  $('gearValue').textContent = [t('gearOff'), t('gearLow'), t('gearMid'), t('gearHigh')][v];
-  $('gear').classList.toggle('locked', false);
-}
-$('slide').oninput = e => setGear(+e.target.value);
-$('all').onclick = () => {
-  S.running = !S.running;
-  $('all').classList.toggle('running', S.running);
-  $('all').querySelector('span').textContent = t(S.running ? 'stopAll' : 'startAll');
-  if (S.running) {
-    if (!S.front) $('front').click();
-    if (S.foot === 'on') setFoot('socks');
-    setGear(2);
-  } else setGear(0);
-};
-$('actor').onclick = e => { S.frozen = !S.frozen; e.currentTarget.setAttribute('aria-checked', S.frozen); };
-
-document.querySelectorAll('#touch button').forEach(b => {
-  b.onclick = () => {
-    S.touch = b.dataset.touch;
-    document.querySelectorAll('#touch button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  };
-});
-document.querySelectorAll('#soleTools button').forEach(b => {
-  b.onclick = () => {
-    S.sole = b.dataset.sole;
-    document.querySelectorAll('#soleTools button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    refreshTool();
-  };
-});
-
-function rollSock(m, p) {
-  if (!m.userData.base) m.userData.base = { y: m.position.y, z: m.position.z, sy: m.scale.y };
-  const b = m.userData.base;
-  if (m.userData.roll === false) { m.scale.y = b.sy; return; }
-  m.scale.y = b.sy * Math.max(.06, 1 - p * .96);
-  m.position.y = b.y - p * .105;
-  m.position.z = b.z - p * .03;
-}
-function sockState() {
-  const pull = Math.max(S.sockL, S.sockR);
-  const show = S.foot !== 'off' && pull < 100;
-  [...outfit.socks, ...dress.socks].forEach(m => {
-    m.visible = show;
-    if (show) rollSock(m, pull / 100);
-  });
-  const bare = S.sockL > 55 || S.sockR > 55;
-  document.querySelectorAll('#soleTools button').forEach(b => {
-    if (b.dataset.sole === 'paddle') b.disabled = !bare || S.foot === 'on';
-  });
-  $('back').disabled = S.foot === 'on';
-  $('backHint').textContent = S.foot === 'on' ? t('shoesOffFirst') : '';
-  if (S.foot === 'on' && S.back) { S.back = false; $('back').setAttribute('aria-checked', false); }
-}
-function setFoot(mode, silent) {
-  S.foot = mode;
-  outfit.shoes.forEach(m => m.visible = mode === 'on');
-  dress.shoes.forEach(m => m.visible = mode === 'on');
-  shelfProps.shoe.forEach(m => m.visible = mode !== 'on');
-  shelfProps.sock.forEach(m => m.visible = mode === 'off');
-  document.querySelectorAll('[data-foot]').forEach(b => b.setAttribute('aria-pressed', b.dataset.foot === mode));
-  sockState();
-  if (silent) return;
-  const steps = mode === 'on' ? [t('heels'), t('slide'), t('flip')]
-    : mode === 'socks' ? [t('sockGrip'), t('sockDown')] : [t('toShelf'), t('armsBack'), t('sockGone')];
-  let i = 0;
-  $('wearStep').textContent = steps[0];
-  const iv = setInterval(() => {
-    i++;
-    if (i >= steps.length || S.foot !== mode) { clearInterval(iv); return; }
-    $('wearStep').textContent = steps[i];
-  }, 420);
-  if (mode !== 'on') { S.sockL = 0; S.sockR = 0; syncSockSliders(); }
-}
-function syncSockSliders() {
-  document.querySelectorAll('#pullBox input').forEach((inp, i) => {
-    const v = i === 0 ? S.sockR : S.sockL;
-    inp.value = v;
-    inp.nextElementSibling.textContent = v + '%';
-  });
-}
-function animateSockPull(dur = 2.0) {
-  if (S.foot !== 'socks') setFoot('socks', true);
-  $('wearStep').textContent = t('sockGrip');
-  S.sockL = 0; S.sockR = 0; syncSockSliders(); sockState();
-  sockAnim = { t: 0, dur };
-  const active = document.querySelector('#views button[aria-pressed="true"]');
-  if (!active || active.dataset.cam === 'wide' || active.dataset.cam === 'front') setView('feet');
-}
-document.querySelectorAll('[data-foot]').forEach(b => { b.onclick = () => setFoot(b.dataset.foot); });
-document.querySelectorAll('#pullBox input').forEach((inp, i) => {
-  inp.oninput = () => {
-    const v = +inp.value;
-    inp.nextElementSibling.textContent = v + '%';
-    if (i === 0) S.sockR = v; else S.sockL = v;
-    if (v > 0 && S.foot === 'on') setFoot('socks', true);
-    sockAnim = null;
-    sockState();
-  };
-});
-$('pullAll').onclick = () => animateSockPull();
-
-const blindBand = new THREE.Mesh(new THREE.TorusGeometry(.1, .013, 8, 26, Math.PI),
-  new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .7 }));
-blindBand.rotation.x = Math.PI / 2;
-blindBand.visible = false;
-scene.add(blindBand);
-$('blind').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !on);
-  blindBand.visible = !on;
-};
-const _bp = new THREE.Vector3();
-setInterval(() => {
-  if (!blindBand.visible || !rBones.head) return;
-  rBones.head.getWorldPosition(_bp);
-  blindBand.position.copy(_bp);
-  blindBand.position.y += .02;
-  blindBand.scale.setScalar(figK);
-}, 30);
-
-$('torn').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !on);
-  setSlot('top', !on);
-  $('tornHint').textContent = on ? t('shirtIntact') : t('shirtOff');
-};
-$('lower').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-checked') === 'true';
-  e.currentTarget.setAttribute('aria-checked', !on);
-  setSlot('bottom', !on);
-  if (groin) groin.visible = !on;
-  $('lowerHint').textContent = on ? t('pantsIntact') : t('pantsOff');
-  if (on) { setGear(0); $('gear').classList.add('locked'); $('gearValue').textContent = t('exposeFirst'); }
-  else { $('gear').classList.remove('locked'); $('gearValue').textContent = t('gearOff'); }
-};
-document.querySelectorAll('[data-mist]').forEach(b => {
-  b.onclick = () => {
-    S.mist = b.dataset.mist;
-    document.querySelectorAll('[data-mist]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  };
-});
-document.querySelectorAll('[data-light]').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('[data-light]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    const m = b.dataset.light;
-    key.color.setHex(m === 'warm' ? 0xffcf82 : m === 'cool' ? 0xaaccff : 0xffffff);
-  };
-});
-document.querySelectorAll('[data-bg]').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('[data-bg]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    document.body.classList.toggle('bright', b.dataset.bg === 'light');
-    floor.material.color.setHex(b.dataset.bg === 'light' ? 0xc9ced1 : 0x1a2129);
-  };
-});
-
-$('clearFlow').onclick = () => {
-  while (stains.children.length) stains.remove(stains.children[0]);
-  toast(t('cleanToast'));
-};
-let resetArm = 0;
-$('resetStats').onclick = () => {
-  if (!resetArm) {
-    resetArm = 1; $('resetStats').classList.add('confirm');
-    $('resetHint').hidden = false;
-    setTimeout(() => { resetArm = 0; $('resetStats').classList.remove('confirm'); $('resetHint').hidden = true; }, 4000);
-    return;
-  }
-  resetArm = 0; $('resetStats').classList.remove('confirm'); $('resetHint').hidden = true;
-  S.pleasure = S.urge = S.semenMl = S.urineMl = S.caughtY = S.caughtW = 0;
-  S.semenCount = S.urineCount = 0;
-  setGear(0); setFoot('on'); S.running = false; S.back = false; S.front = false;
-  $('back').setAttribute('aria-checked', false);
-  $('front').setAttribute('aria-checked', false);
-  $('all').classList.remove('running');
-  $('all').querySelector('span').textContent = t('startAll');
-  while (stains.children.length) stains.remove(stains.children[0]);
-  clearSteam();
-  toast(t('resetToast'));
-};
-
-$('sound').onclick = e => {
-  soundOn = !soundOn;
-  e.currentTarget.setAttribute('aria-pressed', soundOn);
-  if (soundOn) { ctx(); moan(.3); }
-};
-$('orbit').onclick = e => { controls.autoRotate = !controls.autoRotate; e.currentTarget.setAttribute('aria-pressed', controls.autoRotate); };
-$('reset').onclick = () => setView('wide');
-$('focus').onclick = e => {
-  S.cleanUI = !S.cleanUI;
-  document.body.classList.toggle('clean', S.cleanUI);
-  e.currentTarget.setAttribute('aria-pressed', S.cleanUI);
-};
-$('feedToggle').onclick = e => {
-  S.feed = !S.feed;
-  e.currentTarget.setAttribute('aria-pressed', S.feed);
-  $('feedBox').hidden = !S.feed;
-};
-$('export').onclick = () => {
-  renderer.render(scene, camera);
-  const a = document.createElement('a');
-  a.download = 'catcher.png';
-  a.href = renderer.domElement.toDataURL('image/png');
-  a.click();
-};
-$('expand').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
-  e.currentTarget.setAttribute('aria-pressed', !on);
-  $('wardrobe').hidden = on;
-};
-$('sceneToggle').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
-  e.currentTarget.setAttribute('aria-pressed', !on);
-  $('studio').hidden = on;
-};
-$('collapse').onclick = () => {
-  $('config').hidden = true;
-  $('expand').setAttribute('aria-pressed', false);
-  $('sceneToggle').setAttribute('aria-pressed', false);
-};
-$('openMachine').onclick = e => {
-  const on = e.currentTarget.getAttribute('aria-pressed') === 'true';
-  e.currentTarget.setAttribute('aria-pressed', !on);
-  $('machine').hidden = on;
-};
-$('foldMachine').onclick = () => { $('machine').hidden = true; $('openMachine').setAttribute('aria-pressed', false); };
-$('retry06').onclick = () => location.reload();
-$('safe06').onclick = () => { renderer.setPixelRatio(1); location.reload(); };
-
-addEventListener('keydown', e => {
-  if (e.key === 'h') $('focus').click();
-  if (e.key === 'm') $('sound').click();
-  if (e.key === 'r') setView('wide');
-  if (e.key === 'o') $('orbit').click();
-  if (e.key === 't') setView('toes');
-  if (e.key === 'f') setView('feet');
-  if (e.key === 's') animateSockPull();
-  if (e.key === '+') setGear(Math.min(3, S.gear + 1));
-  if (e.key === '-') setGear(Math.max(0, S.gear - 1));
-});
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
-/* ---------- Start ---------- */
-let savedLang = null, savedFig = null;
-try { savedLang = localStorage.getItem('catcher.lang'); savedFig = localStorage.getItem('catcher.fig'); } catch (e) {}
-function init() {
+/* ---------------------------------------------------------------- init */
+async function init() {
   try {
-    applyLang(savedLang || 'de');
-    fillFigureSelect();
-    loadFigure(new URLSearchParams(location.search).get('fig') || savedFig || 'komano');
-  } finally {
+    buildStation();
+    buildOrgans();
+    buildSocks();
+    buildSockArms();
+    buildTools();
+
+    // frame the station
+    const bb = new THREE.Box3().setFromObject(station);
+    const c = bb.getCenter(new THREE.Vector3());
+    const r = bb.getSize(new THREE.Vector3()).length() * 0.5;
+    controls.target.copy(c);
+    camera.position.set(c.x + r * 1.25, c.y + r * 0.55, c.z + r * 2.0);
+    controls.update();
+
+    applyLang();
+    await fillFigs();
+
+    if (state.figName) await loadFigure(state.figName);
+    else { const p = buildProxy(); measure(p); placeFigure(p, null); state.figure = p; }
+
     document.body.dataset.booted = '1';
-    loop();
+    animate();
+  } catch (err) {
+    $('#bootErr').textContent = 'Init: ' + (err.stack || err.message || err);
+    $('#bootErr').classList.add('on');
   }
 }
+
 init();
 </script>
 </body>
