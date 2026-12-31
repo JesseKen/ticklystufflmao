@@ -149,6 +149,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* ---------------------------------------------------------------- helpers */
 const $  = (s, r = document) => r.querySelector(s);
@@ -190,10 +191,8 @@ function toast(msg) {
 const state = {
   running: false, pleasure: 0, stamina: 1, mist: true, socksOn: true, speed: 1,
   tool: 'fingers', figure: null, rig: null, proxy: false, sockLeft: 2,
-  figName: localStorage.getItem('catcher_fig') || 'komano.glb'
+  figName: new URLSearchParams(location.search).get('fig') || localStorage.getItem('catcher_fig') || 'komano.glb'
 };
-
-const MEAS = { height: 1.7, hipY: 0.92, shoulderY: 1.4, torso: 0.5, hipW: 0.22, footY: 0.08 };
 
 /* ---------------------------------------------------------------- renderer */
 const stage = $('#stage');
@@ -203,54 +202,57 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.02;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x151a24);
-scene.fog = new THREE.Fog(0x151a24, 7, 17);
+scene.background = new THREE.Color(0x1a2029);
+scene.fog = new THREE.Fog(0x1a2029, 6.5, 15);
 
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.05, 60);
-camera.position.set(1.9, 1.5, 3.0);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 60);
+camera.position.set(1.35, 1.25, 2.35);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.85, 0.05);
+controls.target.set(0, 0.85, 0.12);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 1.1;
-controls.maxDistance = 7;
-controls.maxPolarAngle = Math.PI * 0.52;
+controls.minDistance = 1.0;
+controls.maxDistance = 6;
+controls.maxPolarAngle = Math.PI * 0.54;
 controls.update();
 
 /* ---------------------------------------------------------------- lights */
-scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x2a2f3a, 1.05));
+scene.add(new THREE.HemisphereLight(0xd7e4ff, 0x2a2f3a, 0.85));
 
-const key = new THREE.DirectionalLight(0xfff2e2, 2.1);
-key.position.set(2.6, 4.4, 3.2);
+const key = new THREE.DirectionalLight(0xfff2e2, 2.2);
+key.position.set(2.4, 4.2, 3.0);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.camera.near = 0.5;
 key.shadow.camera.far = 16;
-key.shadow.camera.left = -4; key.shadow.camera.right = 4;
+key.shadow.camera.left = -3; key.shadow.camera.right = 3;
 key.shadow.camera.top = 4;   key.shadow.camera.bottom = -1;
 key.shadow.bias = -0.0009;
 scene.add(key);
 
-const fill = new THREE.DirectionalLight(0xa9c6ff, 0.85);
-fill.position.set(-3.4, 2.4, 1.6);
+const fill = new THREE.DirectionalLight(0xa9c6ff, 0.9);
+fill.position.set(-3.2, 2.2, 1.8);
 scene.add(fill);
 
-const rim = new THREE.DirectionalLight(0xffc9a0, 1.1);
-rim.position.set(-1.2, 2.8, -3.6);
+const rim = new THREE.DirectionalLight(0xffc9a0, 1.2);
+rim.position.set(-1.2, 2.6, -3.4);
 scene.add(rim);
 
 /* ---------------------------------------------------------------- materials */
-const darkMat  = new THREE.MeshStandardMaterial({ color: 0x1b2029, roughness: 0.72, metalness: 0.28 });
-const padMat   = new THREE.MeshStandardMaterial({ color: 0x2b3442, roughness: 0.92, metalness: 0.05 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9c3d1, roughness: 0.28, metalness: 0.95 });
-const redMat   = new THREE.MeshStandardMaterial({ color: 0xb8323c, roughness: 0.5, metalness: 0.25 });
+const darkMat  = new THREE.MeshStandardMaterial({ color: 0x232a35, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.9 });
+const padMat   = new THREE.MeshStandardMaterial({ color: 0x333c4c, roughness: 0.92, metalness: 0.05 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xc3ccd9, roughness: 0.24, metalness: 0.9, envMapIntensity: 1.4 });
+const redMat   = new THREE.MeshStandardMaterial({ color: 0xc23a44, roughness: 0.45, metalness: 0.3, envMapIntensity: 1.1 });
 const ledMat   = new THREE.MeshStandardMaterial({ color: 0x7ef0c0, emissive: 0x2bd58f, emissiveIntensity: 2.4 });
-const rubberMat= new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.95, metalness: 0.02 });
+const rubberMat= new THREE.MeshStandardMaterial({ color: 0x191d24, roughness: 0.95, metalness: 0.02 });
 const sockMat  = new THREE.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.94, metalness: 0.0 });
 const sockMat2 = new THREE.MeshStandardMaterial({ color: 0xd4c9b6, roughness: 0.94, metalness: 0.0 });
 
@@ -259,9 +261,9 @@ const floorTex = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#20262f'; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#252b35'; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 5200; i++) {
-    g.fillStyle = `rgba(255,255,255,${Math.random() * 0.045})`;
+    g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`;
     g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
   }
   const t = new THREE.CanvasTexture(c);
@@ -280,7 +282,6 @@ scene.add(floor);
 /* ---------------------------------------------------------------- world */
 const world = new THREE.Group();
 scene.add(world);
-
 const station = new THREE.Group();
 world.add(station);
 
@@ -293,107 +294,87 @@ const GEO = {
 
 function box(w, h, d, mat, x, y, z, parent = station) {
   const m = new THREE.Mesh(GEO.box, mat);
-  m.scale.set(w, h, d);
-  m.position.set(x, y, z);
+  m.scale.set(w, h, d); m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
-  parent.add(m);
-  return m;
+  parent.add(m); return m;
 }
 function cyl(r, h, mat, x, y, z, parent = station) {
   const m = new THREE.Mesh(GEO.cyl, mat);
-  m.scale.set(r, h, r);
-  m.position.set(x, y, z);
+  m.scale.set(r, h, r); m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
-  parent.add(m);
-  return m;
+  parent.add(m); return m;
 }
 
 /* ---------------------------------------------------------------- station */
-const S = {}; // station metrics
+const S = {
+  seatY: 0.62, hipX: 0.15, baseW: 1.6, baseD: 1.9, towerX: 0.68,
+  frontZ: 0.74, footZ: 0.62, footY: 0.26, wallTop: 0.24, topY: 1.92, vents: []
+};
 
 function buildStation() {
-  const seatY   = clamp(MEAS.hipY * 0.62, 0.4, 0.6);
-  const hipX    = clamp(MEAS.hipW * 1.9, 0.3, 0.44);
-  const baseW   = hipX * 2 + 0.95;
-  const baseD   = 2.15;
-  const wallH   = 0.62;
-  const frontZ  = 0.98;
-  const towerX  = baseW / 2 - 0.11;
-  const footY   = seatY - 0.14;
-  const footZ   = frontZ - 0.34;
-  const topY    = seatY + 1.32;
-
-  Object.assign(S, { seatY, hipX, baseW, baseD, wallH, frontZ, towerX, footY, footZ, topY });
-
   // two-stage base
-  box(baseW + 0.42, 0.09, baseD + 0.34, darkMat, 0, 0.045, 0);
-  box(baseW, 0.09, baseD, padMat, 0, 0.135, 0);
-  box(baseW - 0.2, 0.05, baseD - 0.2, darkMat, 0, 0.2, 0);
+  box(S.baseW + 0.4, 0.09, S.baseD + 0.3, darkMat, 0, 0.045, 0);
+  box(S.baseW, 0.09, S.baseD, padMat, 0, 0.135, 0);
+  box(S.baseW - 0.22, 0.05, S.baseD - 0.22, darkMat, 0, 0.2, 0);
 
   // seat column + shell
-  box(0.5, seatY - 0.2, 0.55, darkMat, 0, (seatY + 0.2) / 2, -0.3);
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 24, 1, false, 0, Math.PI), padMat);
-  shell.rotation.set(Math.PI / 2, 0, 0);
-  shell.rotation.z = Math.PI;
-  shell.position.set(0, seatY + 0.2, -0.5);
+  box(0.46, S.seatY - 0.2, 0.5, darkMat, 0, (S.seatY + 0.2) / 2, -0.34);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.34, 0.48, 24, 1, true, 0, Math.PI), padMat);
+  shell.rotation.set(Math.PI / 2, 0, Math.PI);
+  shell.position.set(0, S.seatY + 0.2, -0.55);
   shell.castShadow = true; shell.receiveShadow = true;
   station.add(shell);
-  box(0.66, 0.13, 0.62, padMat, 0, seatY - 0.04, -0.26);
+  box(0.62, 0.12, 0.56, padMat, 0, S.seatY - 0.04, -0.3);
 
   // side towers
   for (const s of [-1, 1]) {
-    const tx = s * towerX;
-    box(0.2, 1.2, 0.24, redMat, tx, 0.2 + 0.6, -0.05);
-    box(0.26, 0.1, 0.3, darkMat, tx, 0.2 + 1.22, -0.05);
-    // arm pad on inner face
-    box(0.1, 0.42, 0.34, padMat, tx - s * 0.15, 0.94, 0.05);
-    // led strip
-    box(0.03, 0.6, 0.03, ledMat, tx + s * 0.11, 0.85, 0.08);
-    // shoulder yoke
-    box(0.34, 0.08, 0.12, steelMat, tx - s * 0.12, 1.18, 0.05);
+    const tx = s * S.towerX;
+    box(0.19, 1.1, 0.22, redMat, tx, 0.2 + 0.55, -0.08);
+    box(0.25, 0.09, 0.28, darkMat, tx, 0.2 + 1.12, -0.08);
+    box(0.09, 0.38, 0.3, padMat, tx - s * 0.14, 0.9, 0.02);
+    box(0.03, 0.55, 0.03, ledMat, tx + s * 0.105, 0.82, 0.05);
+    box(0.3, 0.07, 0.11, steelMat, tx - s * 0.11, 1.13, 0.02);
   }
 
-  // front wall with grommets
-  box(baseW, wallH, 0.12, darkMat, 0, 0.2 + wallH / 2, frontZ);
+  // low front wall with grommets
+  box(S.baseW * 0.92, S.wallTop, 0.11, darkMat, 0, 0.2 + S.wallTop / 2, S.frontZ);
   for (let i = 0; i < 4; i++) {
     const ring = new THREE.Mesh(GEO.tor, steelMat);
-    ring.scale.setScalar(0.055);
-    ring.position.set(-baseW / 2 + 0.22 + i * ((baseW - 0.44) / 3), 0.2 + wallH - 0.12, frontZ - 0.07);
+    ring.scale.setScalar(0.05);
+    ring.position.set(-S.baseW * 0.4 + 0.16 + i * ((S.baseW * 0.8 - 0.32) / 3), 0.2 + S.wallTop - 0.06, S.frontZ - 0.065);
     station.add(ring);
   }
-  box(baseW, 0.05, 0.2, steelMat, 0, 0.2 + wallH + 0.02, frontZ);
+  box(S.baseW * 0.92, 0.04, 0.17, steelMat, 0, 0.2 + S.wallTop + 0.01, S.frontZ);
 
-  // foot stocks
+  // foot stocks on the wall top
   for (const s of [-1, 1]) {
-    const fx = s * clamp(hipX * 0.62, 0.1, 0.2);
-    box(0.13, footY + 0.22, 0.16, steelMat, fx, (footY + 0.22) / 2 + 0.2, footZ);
-    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 10, 20, Math.PI), steelMat);
-    yoke.position.set(fx, footY + 0.16, footZ);
-    yoke.rotation.set(0, 0, 0);
+    const fx = s * S.hipX;
+    box(0.11, 0.2, 0.14, steelMat, fx, S.footY + 0.1, S.footZ);
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.019, 10, 20, Math.PI), steelMat);
+    yoke.position.set(fx, S.footY + 0.13, S.footZ);
     station.add(yoke);
-    box(0.2, 0.03, 0.02, rubberMat, fx, footY + 0.2, footZ);
+    box(0.17, 0.024, 0.02, rubberMat, fx, S.footY + 0.15, S.footZ + 0.01);
   }
 
   // overhead bow
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(baseW * 0.52, 0.045, 12, 44, Math.PI), steelMat);
-  bow.position.set(0, topY - 0.5, -0.1);
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.03, 12, 44, Math.PI), steelMat);
+  bow.position.set(0, S.topY - 0.66, -0.3);
   bow.castShadow = true;
   station.add(bow);
   for (const s of [-1, 1]) {
-    cyl(0.035, 0.5, steelMat, s * baseW * 0.52, topY - 0.72, -0.1);
-    cyl(0.05, 0.08, ledMat, s * baseW * 0.52, topY - 0.5, -0.1);
+    cyl(0.028, 0.34, steelMat, s * 0.66, S.topY - 0.83, -0.3);
+    cyl(0.04, 0.06, ledMat, s * 0.66, S.topY - 0.66, -0.3);
   }
 
-  // shelf + props behind
-  box(1.0, 0.05, 0.3, darkMat, 0, topY - 0.9, -1.05);
-  box(0.16, 0.24, 0.16, padMat, -0.3, topY - 0.75, -1.05);
-  cyl(0.07, 0.22, steelMat, 0.28, topY - 0.77, -1.05);
+  // shelf behind
+  box(0.9, 0.05, 0.28, darkMat, 0, 1.28, -0.95);
+  box(0.15, 0.22, 0.15, padMat, -0.28, 1.42, -0.95);
+  cyl(0.065, 0.2, steelMat, 0.26, 1.4, -0.95);
 
-  // vents for steam
   S.vents = [
-    new THREE.Vector3(-towerX + 0.05, 1.0, 0.16),
-    new THREE.Vector3( towerX - 0.05, 1.0, 0.16),
-    new THREE.Vector3(0, footY + 0.22, footZ - 0.1)
+    new THREE.Vector3(-S.towerX + 0.05, 0.95, 0.06),
+    new THREE.Vector3( S.towerX - 0.05, 0.95, 0.06),
+    new THREE.Vector3(0, S.footY + 0.2, S.footZ - 0.08)
   ];
 }
 
@@ -401,41 +382,41 @@ function buildStation() {
 const tentacles = [];
 const organGroup = new THREE.Group();
 station.add(organGroup);
-const organMat = new THREE.MeshStandardMaterial({ color: 0x6d4b6b, roughness: 0.42, metalness: 0.12 });
+const organMat = new THREE.MeshStandardMaterial({ color: 0x7a5478, roughness: 0.4, metalness: 0.15, envMapIntensity: 0.8 });
 
 function buildOrgans() {
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const baseP = new THREE.Vector3(Math.cos(a) * 0.5, 0.24, -0.42 + Math.sin(a) * 0.22);
     const pts = [];
-    const a = (i / 9) * Math.PI * 2;
-    const r = 0.62;
-    const baseP = new THREE.Vector3(Math.cos(a) * r, 0.24, -0.35 + Math.sin(a) * 0.3);
     for (let k = 0; k <= 7; k++) {
       const f = k / 7;
       pts.push(new THREE.Vector3(
-        baseP.x * (1 - f * 0.7) + Math.cos(a + f * 1.4) * 0.1,
-        baseP.y + f * 0.95 + Math.sin(f * 3.2) * 0.05,
-        baseP.z + f * 0.55
+        baseP.x * (1 - f * 0.55) + Math.cos(a + f * 1.6) * 0.14,
+        baseP.y + f * 0.85,
+        baseP.z + f * 0.62
       ));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.022, 8, false), organMat);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.019, 8, false), organMat);
     mesh.castShadow = true;
     organGroup.add(mesh);
-    tentacles.push({ mesh, curve, phase: rnd(0, 6.28), base: pts.map(p => p.clone()) });
+    tentacles.push({ mesh, base: pts.map(p => p.clone()), phase: rnd(0, 6.28) });
   }
 }
 
 /* ---------------------------------------------------------------- socks */
 const sockRigs = [];
+const _fwd = new THREE.Vector3(0, -0.22, 1).normalize();
 
 function buildSocks() {
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.018, 10, 20), sockMat2);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.017, 10, 20), sockMat2);
     cuff.rotation.x = Math.PI / 2;
     g.add(cuff);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.16, 16), sockMat);
-    body.position.y = -0.08;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.15, 16), sockMat);
+    body.position.y = -0.075;
     body.castShadow = true;
     g.add(body);
     world.add(g);
@@ -445,21 +426,22 @@ function buildSocks() {
 
 function updateSocks() {
   for (const sr of sockRigs) {
-    const bone = findBone(state.rig, sr.side < 0 ? 'foot' : 'foot', sr.side < 0 ? 'L' : 'R')
+    const bone = findBone(state.rig, 'foot', sr.side < 0 ? 'L' : 'R')
               || findBone(state.rig, 'ankle', sr.side < 0 ? 'L' : 'R');
-    if (!bone) { sr.group.visible = false; continue; }
-    sr.group.visible = state.socksOn && !sr.done;
-    if (sr.done) continue;
-
+    if (!bone || sr.done || !state.socksOn) {
+      sr.group.visible = false;
+      if (bone && !sr.done) { bone.getWorldPosition(sr.anchor); sr.toe.copy(sr.anchor).addScaledVector(_fwd, 0.15); }
+      continue;
+    }
+    sr.group.visible = true;
     bone.getWorldPosition(sr.anchor);
-    const fwd = new THREE.Vector3(0, -0.2, 1).normalize();
-    const len = 0.16 * (1 - sr.roll);
-    sr.group.position.copy(sr.anchor).addScaledVector(fwd, 0.02);
-    sr.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), fwd);
-    sr.body.scale.set(1 + sr.roll * 0.9, Math.max(0.12, len / 0.16), 1 + sr.roll * 0.9);
-    sr.body.position.y = -len / 2 - 0.005;
-    sr.cuff.scale.setScalar(1 + sr.roll * 0.6);
-    sr.toe.copy(sr.anchor).addScaledVector(fwd, 0.02 + len);
+    const len = 0.15 * (1 - sr.roll);
+    sr.group.position.copy(sr.anchor).addScaledVector(_fwd, 0.015);
+    sr.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), _fwd);
+    sr.body.scale.set(1 + sr.roll * 0.85, Math.max(0.12, len / 0.15), 1 + sr.roll * 0.85);
+    sr.body.position.y = -len / 2 - 0.004;
+    sr.cuff.scale.setScalar(1 + sr.roll * 0.55);
+    sr.toe.copy(sr.anchor).addScaledVector(_fwd, 0.015 + len);
   }
 }
 
@@ -469,24 +451,24 @@ const arms = [];
 function buildSockArms() {
   for (const side of [-1, 1]) {
     const root = new THREE.Group();
-    root.position.set(side * (S.towerX - 0.16), 0.95, 0.05);
+    root.position.set(side * (S.towerX - 0.15), 0.9, 0.02);
     world.add(root);
 
     const seg1 = new THREE.Mesh(GEO.cyl, steelMat);
     const seg2 = new THREE.Mesh(GEO.cyl, darkMat);
-    for (const m of [seg1, seg2]) { m.scale.set(0.026, 1, 0.026); m.castShadow = true; world.add(m); }
+    for (const m of [seg1, seg2]) { m.scale.set(0.024, 1, 0.024); m.castShadow = true; world.add(m); }
 
     const jawA = new THREE.Mesh(GEO.box, rubberMat);
     const jawB = new THREE.Mesh(GEO.box, rubberMat);
-    jawA.scale.set(0.055, 0.014, 0.02);
-    jawB.scale.set(0.055, 0.014, 0.02);
+    jawA.scale.set(0.05, 0.012, 0.018);
+    jawB.scale.set(0.05, 0.012, 0.018);
     jawA.castShadow = jawB.castShadow = true;
     world.add(jawA, jawB);
 
     arms.push({
       side, root, seg1, seg2, jawA, jawB,
-      L1: 0.34, L2: 0.32, state: 'idle', wait: rnd(0.6, 2.0),
-      tip: new THREE.Vector3(), jaw: 0, pull: 0, target: new THREE.Vector3()
+      L1: 0.34, L2: 0.3, state: 'idle', wait: rnd(0.8, 2.2),
+      tip: new THREE.Vector3(), jaw: 0, target: new THREE.Vector3(side * (S.towerX - 0.15), 0.9, 0.02)
     });
   }
 }
@@ -498,22 +480,23 @@ function placeSeg(mesh, a, b) {
   _v1.subVectors(b, a);
   const len = Math.max(0.001, _v1.length());
   mesh.position.copy(a).addScaledVector(_v1, 0.5);
-  mesh.scale.set(0.026, len, 0.026);
+  mesh.scale.set(0.024, len, 0.024);
   mesh.quaternion.setFromUnitVectors(_up, _v1.normalize());
 }
 
 function solveArm(arm, target) {
-  const shoulder = arm.root.getWorldPosition(_v2).clone();
-  const dir = _v3.subVectors(target, shoulder);
-  const dist = clamp(dir.length(), 0.08, arm.L1 + arm.L2 - 0.012);
+  const shoulder = arm.root.getWorldPosition(new THREE.Vector3());
+  const dir = new THREE.Vector3().subVectors(target, shoulder);
+  const dist = clamp(dir.length(), 0.1, arm.L1 + arm.L2 - 0.01);
   dir.normalize();
 
   const a = (arm.L1 * arm.L1 - arm.L2 * arm.L2 + dist * dist) / (2 * dist);
   const h = Math.sqrt(Math.max(0, arm.L1 * arm.L1 - a * a));
-  const base = shoulder.clone().addScaledVector(dir, a);
-  const perp = new THREE.Vector3().crossVectors(dir, _up).normalize();
+  const elbow = shoulder.clone().addScaledVector(dir, a);
+  const perp = new THREE.Vector3().crossVectors(dir, _up);
   if (perp.lengthSq() < 0.01) perp.set(0, 0, 1);
-  const elbow = base.addScaledVector(perp, h * arm.side);
+  perp.normalize();
+  elbow.addScaledVector(perp, h * arm.side);
 
   const end = shoulder.clone().addScaledVector(dir, dist);
   placeSeg(arm.seg1, shoulder, elbow);
@@ -521,8 +504,8 @@ function solveArm(arm, target) {
 
   const jawDir = new THREE.Vector3().subVectors(end, elbow).normalize();
   const sideAxis = new THREE.Vector3().crossVectors(jawDir, _up).normalize();
-  arm.jawA.position.copy(end).addScaledVector(sideAxis, 0.02 * arm.jaw);
-  arm.jawB.position.copy(end).addScaledVector(sideAxis, -0.02 * arm.jaw);
+  arm.jawA.position.copy(end).addScaledVector(sideAxis, 0.018 * arm.jaw);
+  arm.jawB.position.copy(end).addScaledVector(sideAxis, -0.018 * arm.jaw);
   arm.jawA.quaternion.setFromUnitVectors(_up, jawDir);
   arm.jawB.quaternion.copy(arm.jawA.quaternion);
   arm.tip.copy(end);
@@ -531,7 +514,7 @@ function solveArm(arm, target) {
 function updateSockArms(dt) {
   for (const arm of arms) {
     const sr = sockRigs.find(s => s.side === arm.side);
-    const home = new THREE.Vector3(arm.side * (S.towerX - 0.16), 0.95, 0.05);
+    const home = new THREE.Vector3(arm.side * (S.towerX - 0.15), 0.9, 0.02);
 
     if (!sr || sr.done || !state.socksOn) {
       arm.jaw = lerp(arm.jaw, 0, dt * 6);
@@ -544,7 +527,7 @@ function updateSockArms(dt) {
         arm.jaw = lerp(arm.jaw, 0, dt * 5);
         solveArm(arm, home);
         arm.wait -= dt;
-        if (arm.wait <= 0) { arm.state = 'reach'; }
+        if (arm.wait <= 0 && state.running) arm.state = 'reach';
         break;
 
       case 'reach': {
@@ -552,7 +535,7 @@ function updateSockArms(dt) {
         arm.target.lerp(tgt, 1 - Math.pow(0.0001, dt));
         solveArm(arm, arm.target);
         arm.jaw = lerp(arm.jaw, 0.15, dt * 5);
-        if (arm.tip.distanceTo(tgt) < 0.03) { arm.state = 'grip'; arm.wait = 0.28; }
+        if (arm.tip.distanceTo(tgt) < 0.035) { arm.state = 'grip'; arm.wait = 0.25; }
         break;
       }
 
@@ -560,14 +543,14 @@ function updateSockArms(dt) {
         solveArm(arm, sr.toe);
         arm.jaw = lerp(arm.jaw, 1, dt * 9);
         arm.wait -= dt;
-        if (arm.wait <= 0) { arm.state = 'pull'; sr.grabbed = true; arm.pull = 0; }
+        if (arm.wait <= 0) { arm.state = 'pull'; sr.grabbed = true; }
         break;
 
       case 'pull': {
-        arm.pull += dt * 0.55 * state.speed;
         sr.roll = clamp(sr.roll + dt * 0.5 * state.speed, 0, 1);
-        const back = sr.anchor.clone().addScaledVector(new THREE.Vector3(0, -0.02, 1), 0.02 + 0.16 * (1 - sr.roll));
-        back.add(new THREE.Vector3(arm.side * 0.05, 0.09, -0.1 * sr.roll));
+        const back = sr.anchor.clone()
+          .addScaledVector(_fwd, 0.015 + 0.15 * (1 - sr.roll))
+          .add(new THREE.Vector3(arm.side * 0.04, 0.1, -0.14 * sr.roll));
         solveArm(arm, back);
         if (sr.roll >= 1) {
           sr.done = true;
@@ -575,24 +558,24 @@ function updateSockArms(dt) {
           $('#sockTxt').textContent = state.sockLeft + '/2';
           arm.state = 'retract'; arm.wait = 0.2;
           if (state.sockLeft === 0) toast(tr('socksDone'));
-          spawnSteam(sr.anchor.clone(), 26);
+          spawnSteam(sr.anchor.clone(), 24);
           fireReact('sock');
         }
         break;
       }
 
       case 'retract':
-        arm.jaw = lerp(arm.jaw, 0.9, dt * 8);
+        arm.jaw = lerp(arm.jaw, 0.85, dt * 8);
         arm.wait -= dt;
-        if (arm.wait <= 0) { arm.state = 'release'; arm.wait = 0.35; }
-        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.16, 0.12)));
+        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.15, 0.1)));
+        if (arm.wait <= 0) { arm.state = 'release'; arm.wait = 0.3; }
         break;
 
       case 'release':
         arm.jaw = lerp(arm.jaw, 0, dt * 6);
         arm.wait -= dt;
-        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.1, 0.08)));
-        if (arm.wait <= 0) { arm.state = 'idle'; arm.wait = rnd(1.2, 2.4); }
+        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.09, 0.07)));
+        if (arm.wait <= 0) { arm.state = 'idle'; arm.wait = rnd(1.4, 2.6); }
         break;
     }
   }
@@ -603,7 +586,7 @@ const STEAM_MAX = 260;
 const steamPos = new Float32Array(STEAM_MAX * 3);
 const steamLife = new Float32Array(STEAM_MAX);
 const steamVel = [];
-const steamAge = new Float32Array(STEAM_MAX).fill(0);
+const steamAge = new Float32Array(STEAM_MAX);
 let steamHead = 0;
 
 const steamGeo = new THREE.BufferGeometry();
@@ -627,35 +610,32 @@ const steamMat = new THREE.ShaderMaterial({
     varying float vLife;
     void main() {
       vec2 d = gl_PointCoord - 0.5;
-      float r = length(d);
-      if (r > 0.5) discard;
-      float a = smoothstep(0.5, 0.0, r) * vLife * 0.42;
+      if (length(d) > 0.5) discard;
+      float a = smoothstep(0.5, 0.0, length(d)) * vLife * 0.42;
       gl_FragColor = vec4(0.86, 0.9, 1.0, a);
     }`
 });
 const steam = new THREE.Points(steamGeo, steamMat);
 steam.frustumCulled = false;
 world.add(steam);
-
-for (let i = 0; i < STEAM_MAX; i++) { steamLife[i] = 0; steamVel.push(new THREE.Vector3()); }
+for (let i = 0; i < STEAM_MAX; i++) steamVel.push(new THREE.Vector3());
 
 function spawnSteam(at, n = 12) {
   if (!state.mist) return;
   for (let i = 0; i < n; i++) {
     const k = steamHead = (steamHead + 1) % STEAM_MAX;
-    steamPos[k * 3]     = at.x + rnd(-0.07, 0.07);
+    steamPos[k * 3]     = at.x + rnd(-0.06, 0.06);
     steamPos[k * 3 + 1] = at.y + rnd(-0.04, 0.04);
-    steamPos[k * 3 + 2] = at.z + rnd(-0.07, 0.07);
-    steamVel[k].set(rnd(-0.12, 0.12), rnd(0.2, 0.55), rnd(-0.12, 0.12));
-    steamLife[k] = 1;
-    steamAge[k] = 0;
+    steamPos[k * 3 + 2] = at.z + rnd(-0.06, 0.06);
+    steamVel[k].set(rnd(-0.1, 0.1), rnd(0.2, 0.5), rnd(-0.1, 0.1));
+    steamLife[k] = 1; steamAge[k] = 0;
   }
 }
 
 let ventTimer = 0;
 function updateSteam(dt) {
   ventTimer -= dt;
-  if (ventTimer <= 0 && state.running && S.vents) {
+  if (ventTimer <= 0 && state.running && S.vents.length) {
     ventTimer = rnd(0.35, 0.9);
     spawnSteam(S.vents[Math.floor(Math.random() * S.vents.length)], 4);
   }
@@ -674,7 +654,14 @@ function updateSteam(dt) {
 }
 
 /* ---------------------------------------------------------------- bones */
-const _norm = s => s.toLowerCase();
+const BONE_KEYS = {
+  thigh:  ['thigh', 'upleg', 'upperleg', 'femur'],
+  calf:   ['calf', 'shin', 'lowleg', 'lowerleg'],
+  ankle:  ['ankle', 'foot'],
+  upperArm: ['upperarm', 'shoulder', 'clavicle'],
+  foreArm: ['forearm', 'lowerarm', 'elbow'],
+  spine:  ['spine', 'chest', 'torso']
+};
 
 function sideOf(name) {
   const toks = name.split(/[^a-zA-Z]+/).filter(Boolean).map(x => x.toLowerCase());
@@ -682,34 +669,25 @@ function sideOf(name) {
     if (tk === 'l' || tk === 'left' || tk === 'lf') return 'L';
     if (tk === 'r' || tk === 'right' || tk === 'rt') return 'R';
   }
-  const n = _norm(name);
+  const n = name.toLowerCase();
   if (n.includes('left')) return 'L';
   if (n.includes('right')) return 'R';
   return '';
 }
 
-const BONE_KEYS = {
-  thigh:  ['thigh', 'upleg', 'upperleg', 'upper_leg', 'leg_l', 'femur'],
-  calf:   ['calf', 'shin', 'lowleg', 'lowerleg', 'lower_leg', 'leg'],
-  ankle:  ['ankle', 'foot', 'feet'],
-  upperArm: ['upperarm', 'arm_l', 'shoulder', 'clavicle', 'upper_arm'],
-  foreArm: ['forearm', 'lowerarm', 'elbow', 'arm'],
-  spine:  ['spine', 'chest', 'torso']
-};
-
 function findBone(rig, key, side) {
   if (!rig) return null;
   const keys = BONE_KEYS[key] || [key];
-  let best = null, bestScore = -1;
+  let best = null, bestScore = 0;
   rig.traverse(o => {
     if (!o.isBone) return;
-    const n = _norm(o.name);
+    const n = o.name.toLowerCase();
     let sc = 0;
     for (const k of keys) if (n.includes(k)) sc += 3;
     if (!sc) return;
     const sd = sideOf(o.name);
     if (side && sd === side) sc += 4;
-    else if (side && sd && sd !== side) sc -= 2;
+    else if (side && sd && sd !== side) sc -= 3;
     if (sc > bestScore) { bestScore = sc; best = o; }
   });
   return bestScore > 0 ? best : null;
@@ -724,26 +702,20 @@ function rigScore(rig) {
   return sc;
 }
 
-const _q = new THREE.Quaternion();
+const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion();
+const AX = new THREE.Vector3(1, 0, 0);
+const AZ = new THREE.Vector3(0, 0, 1);
+
 function rotateWorld(bone, axis, angle) {
-  if (!bone) return;
-  const parent = bone.parent;
-  if (!parent) return;
-  parent.updateWorldMatrix(true, false);
-  const pq = new THREE.Quaternion();
-  parent.getWorldQuaternion(pq);
-  const inv = pq.clone().invert();
-  const localAxis = axis.clone().applyQuaternion(inv).normalize();
+  if (!bone || !bone.parent) return;
+  bone.parent.updateWorldMatrix(true, false);
+  bone.parent.getWorldQuaternion(_pq);
+  const localAxis = axis.clone().applyQuaternion(_pq.clone().invert()).normalize();
   _q.setFromAxisAngle(localAxis, angle);
   bone.quaternion.premultiply(_q);
 }
 
-const AX = new THREE.Vector3(1, 0, 0);
-const AY = new THREE.Vector3(0, 1, 0);
-const AZ = new THREE.Vector3(0, 0, 1);
-
-const POSE = { thigh: -1.44, calf: 1.1, ankle: 0.34, armZ: 0.5, armX: -0.5, spread: 0.14, torso: -0.05 };
-const poseState = { ...POSE };
+const POSE = { thigh: -1.44, calf: 1.1, ankle: 0.3, armZ: 0.5, armX: -0.45, spread: 0.12, torso: -0.05 };
 const poseBase = new Map();
 
 function capturePose(rig) {
@@ -755,10 +727,8 @@ function applyPose() {
   const rig = state.rig;
   if (!rig) return;
   poseBase.forEach((q, b) => b.quaternion.copy(q));
-
-  const p = poseState;
+  const p = POSE;
   rotateWorld(findBone(rig, 'spine', ''), AX, p.torso);
-
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? 1 : -1;
     rotateWorld(findBone(rig, 'thigh', side), AX, p.thigh);
@@ -767,7 +737,7 @@ function applyPose() {
     rotateWorld(findBone(rig, 'ankle', side), AX, p.ankle);
     rotateWorld(findBone(rig, 'upperArm', side), AZ, s * p.armZ);
     rotateWorld(findBone(rig, 'upperArm', side), AX, p.armX);
-    rotateWorld(findBone(rig, 'foreArm', side), AX, 0.22);
+    rotateWorld(findBone(rig, 'foreArm', side), AX, 0.2);
   }
 }
 
@@ -781,49 +751,46 @@ function updateLoadTxt() {
   $('#loadTxt').textContent = `${(loadDone / 1e6).toFixed(1)} / ${(loadTotal / 1e6).toFixed(1)} MB`;
 }
 
-function measure(obj) {
-  const bb = new THREE.Box3().setFromObject(obj);
-  const size = bb.getSize(new THREE.Vector3());
-  MEAS.height = clamp(size.y || 1.7, 0.9, 2.6);
-  MEAS.hipW = clamp(size.x * 0.24, 0.12, 0.34);
-  MEAS.hipY = MEAS.height * 0.54;
-  MEAS.shoulderY = MEAS.height * 0.82;
-  MEAS.torso = clamp(MEAS.height * 0.3, 0.3, 0.6);
-}
+const TARGET_H = 1.62;
 
 function placeFigure(obj, rig) {
-  const k = clamp(1.62 / MEAS.height, 0.45, 2.4);
-  obj.scale.setScalar(k);
-  obj.position.set(0, 0, 0);
-  figGroup.add(obj);
-  figGroup.position.set(0, 0, -0.22);
-
-  if (rig) {
-    capturePose(rig);
-    applyPose();
-  }
-
-  // settle feet onto stocks after posing
+  // 1. normalize to target height
   const bb = new THREE.Box3().setFromObject(obj);
-  const drop = S.footY - bb.min.y;
-  if (isFinite(drop)) figGroup.position.y = clamp(drop, -0.4, 0.9);
+  const h = Math.max(0.2, bb.getSize(new THREE.Vector3()).y);
+  obj.scale.multiplyScalar(TARGET_H / h);
+  obj.updateMatrixWorld(true);
+
+  figGroup.add(obj);
+  state.rig = rig;
+  if (rig) { capturePose(rig); applyPose(); }
+  figGroup.updateMatrixWorld(true);
+
+  // 2. align: centre X, toes to the stocks, soles to the stock height
+  const bb2 = new THREE.Box3().setFromObject(obj);
+  obj.position.x -= (bb2.min.x + bb2.max.x) / 2;
+  obj.position.z += S.footZ - bb2.max.z;
+  obj.position.y += S.footY - bb2.min.y;
+  figGroup.updateMatrixWorld(true);
+
   updateSocks();
 }
 
 function buildProxy() {
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc9a58a, roughness: 0.7 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.44, 8, 18), skin);
-  torso.position.y = 1.0; torso.castShadow = true; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 16), skin);
-  head.position.y = 1.4; head.castShadow = true; g.add(head);
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd0a68c, roughness: 0.68 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.4, 8, 18), skin);
+  torso.position.y = 1.02; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), skin);
+  head.position.y = 1.38; head.castShadow = true; g.add(head);
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.34, 6, 12), skin);
-    leg.position.set(s * 0.11, 0.62, 0.2); leg.rotation.x = -1.35; leg.castShadow = true; g.add(leg);
-    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.14, 6, 12), skin);
-    foot.position.set(s * 0.11, 0.46, 0.48); foot.rotation.x = 1.45; foot.castShadow = true; g.add(foot);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), skin);
-    arm.position.set(s * 0.28, 0.98, 0.02); arm.rotation.z = s * 0.35; arm.castShadow = true; g.add(arm);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.3, 6, 12), skin);
+    thigh.position.set(s * 0.12, 0.62, 0.22); thigh.rotation.x = -1.4; thigh.castShadow = true; g.add(thigh);
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), skin);
+    calf.position.set(s * 0.12, 0.44, 0.56); calf.rotation.x = 0.35; calf.castShadow = true; g.add(calf);
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.1, 6, 12), skin);
+    foot.position.set(s * 0.12, 0.31, 0.68); foot.rotation.x = 1.5; foot.castShadow = true; g.add(foot);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.28, 6, 12), skin);
+    arm.position.set(s * 0.26, 1.0, 0.04); arm.rotation.z = s * 0.32; arm.castShadow = true; g.add(arm);
   }
   return g;
 }
@@ -834,96 +801,99 @@ async function loadFigure(name) {
   state.rig = null;
   state.proxy = false;
 
-  try {
-    const gltf = await new Promise((res, rej) => {
-      loader.load(
-        name,
-        g => res(g),
-        e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
-        err => rej(err)
-      );
-    });
+  // show a placeholder immediately so the seat is never empty
+  const placeholder = buildProxy();
+  placeholder.visible = false;
+  figGroup.add(placeholder);
 
-    const root = gltf.scene;
-    root.traverse(o => {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
-      if (o.isSkinnedMesh) o.skeleton.pose();
-    });
+  const gltf = await new Promise(res => {
+    let done = false;
+    const finish = v => { if (!done) { done = true; res(v); } };
+    const guard = setTimeout(() => finish(null), 7000);
+    loader.load(name,
+      g => { clearTimeout(guard); finish(g); },
+      e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
+      () => { clearTimeout(guard); finish(null); }
+    );
+  }).catch(() => null);
 
-    let rig = null;
-    root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) rig = o.skeleton.bones[0] || null; });
-    let holder = root;
-    if (rig && rigScore(rig) >= 8) {
-      holder = skClone(root);
-      let r2 = null;
-      holder.traverse(o => { if (o.isSkinnedMesh && o.skeleton) r2 = o.skeleton.bones[0] || null; });
-      state.rig = r2;
-    } else {
-      state.rig = rig;
-    }
-
-    measure(holder);
-    placeFigure(holder, state.rig);
-    state.figure = holder;
-    $('#figErr') && ($('#figErr').textContent = '');
-  } catch (err) {
-    console.warn('Figur fehlerhaft:', name, err);
-    state.proxy = true;
-    const p = buildProxy();
-    measure(p);
-    placeFigure(p, null);
-    state.figure = p;
-    toast(tr('figErr'));
+  let root = null, rig = null;
+  if (gltf) {
+    try {
+      root = gltf.scene;
+      root.traverse(o => {
+        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+      });
+      let r0 = null;
+      root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) r0 = o.skeleton.bones[0] || null; });
+      if (r0 && rigScore(r0) >= 8) {
+        root = skClone(root);
+        root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) rig = o.skeleton.bones[0] || null; });
+      } else {
+        rig = r0;
+      }
+    } catch (e) { root = null; rig = null; }
   }
-  updateSocks();
+
+  figGroup.clear();
+
+  if (root) {
+    state.proxy = false;
+    try {
+      placeFigure(root, rig);
+      state.figure = root;
+      return;
+    } catch (e) { console.warn(e); }
+  }
+
+  state.proxy = true;
+  const p = buildProxy();
+  placeFigure(p, null);
+  state.figure = p;
+  toast(tr('figErr'));
 }
 
 /* ---------------------------------------------------------------- tools */
 const toolGroup = new THREE.Group();
 world.add(toolGroup);
 const toolParts = {};
-let toolHit = null;
+const toolHit = new THREE.Vector3(0, 0.95, 0.4);
 const ray = new THREE.Raycaster();
 const ptr = new THREE.Vector2();
 
 const toolMats = {
   finger: new THREE.MeshStandardMaterial({ color: 0xe8b9a0, roughness: 0.72 }),
-  feather: new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.9 }),
+  feather: new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.9, side: THREE.DoubleSide }),
   bristle: new THREE.MeshStandardMaterial({ color: 0x8a6b4a, roughness: 0.95 }),
   ebristle: new THREE.MeshStandardMaterial({ color: 0x9fb6ff, emissive: 0x3a5cff, emissiveIntensity: 1.2 }),
   oil: new THREE.MeshStandardMaterial({ color: 0xd9c98a, roughness: 0.2, metalness: 0.1 })
 };
 
 function buildTools() {
-  // fingers
   const hand = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.1), toolMats.finger);
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.02, 0.095), toolMats.finger);
   palm.castShadow = true; hand.add(palm);
   const fingers = [];
   for (let i = 0; i < 5; i++) {
     const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.05, 4, 8), toolMats.finger);
-    f.position.set(-0.036 + i * 0.018, 0.03, 0.02);
-    f.rotation.x = -0.35 + Math.random() * 0.1;
+    f.position.set(-0.034 + i * 0.017, 0.03, 0.02);
+    f.rotation.x = -0.35;
     f.castShadow = true;
     hand.add(f); fingers.push(f);
   }
   toolParts.fingers = { obj: hand, fingers };
 
-  // feather
   const feather = new THREE.Group();
   const quill = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.22, 6), toolMats.bristle);
   quill.rotation.z = 0.3; feather.add(quill);
-  const vane = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.2, 1, 6), toolMats.feather);
+  const vane = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.19, 1, 6), toolMats.feather);
   vane.rotation.set(-Math.PI / 2, 0.3, 0);
   vane.position.set(0.03, 0.08, 0);
-  vane.material.side = THREE.DoubleSide;
   feather.add(vane);
   toolParts.feather = { obj: feather };
 
-  // brush
   const brush = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.24, 10), darkMat);
-  brush.add(handle);
+  brush.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.24, 10), darkMat));
   const bristles = [];
   for (let i = 0; i < 26; i++) {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.004, 0.06, 5), toolMats.bristle);
@@ -934,11 +904,9 @@ function buildTools() {
   }
   toolParts.brush = { obj: brush, bristles };
 
-  // e-brush
   const eb = new THREE.Group();
-  const ebHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.22, 10), steelMat);
-  eb.add(ebHandle);
-  const ebHead = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), ledMat);
+  eb.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.22, 10), steelMat));
+  const ebHead = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), ledMat.clone());
   ebHead.position.y = -0.13;
   eb.add(ebHead);
   const ebBristles = [];
@@ -950,19 +918,14 @@ function buildTools() {
   }
   toolParts.ebrush = { obj: eb, head: ebHead, bristles: ebBristles };
 
-  // oil
   const oil = new THREE.Group();
-  const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.12, 12), toolMats.oil);
-  oil.add(bottle);
+  oil.add(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.12, 12), toolMats.oil));
   const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 10), steelMat);
   nozzle.position.y = -0.08;
   oil.add(nozzle);
   toolParts.oil = { obj: oil };
 
-  for (const k in toolParts) {
-    toolParts[k].obj.visible = false;
-    toolGroup.add(toolParts[k].obj);
-  }
+  for (const k in toolParts) { toolParts[k].obj.visible = false; toolGroup.add(toolParts[k].obj); }
   refreshTool();
 }
 
@@ -971,13 +934,13 @@ function refreshTool() {
   $$('#toolbar .tool').forEach(el => el.classList.toggle('on', el.dataset.tool === state.tool));
 }
 
-function updateTools(dt) {
+function updateTools() {
   const o = toolParts[state.tool];
   if (!o) return;
-  const vib = state.tool === 'ebrush' ? 0.012 : 0.003;
-  o.obj.position.set(toolHit ? toolHit.x : 0, (toolHit ? toolHit.y : 0.9) + 0.03, toolHit ? toolHit.z : 0.2);
+  const vib = state.tool === 'ebrush' ? 0.01 : 0.0025;
+  o.obj.position.copy(toolHit);
   o.obj.position.x += Math.sin(now() * 62) * vib;
-  o.obj.position.y += Math.cos(now() * 74) * vib;
+  o.obj.position.y += 0.035 + Math.cos(now() * 74) * vib;
   o.obj.rotation.set(Math.PI * 0.55, now() * 0.4, 0);
   if (o.bristles) o.bristles.forEach((b, i) => { b.rotation.z = Math.sin(now() * 9 + i) * 0.14; });
   if (o.head) o.head.material.emissiveIntensity = 1.4 + Math.sin(now() * 12) * 0.9;
@@ -986,13 +949,6 @@ function updateTools(dt) {
 /* ---------------------------------------------------------------- reactions */
 const REACTIONS = ['giggle', 'gasp', 'twist', 'arch', 'shiver', 'kick', 'sock'];
 let reactT = 0, reactId = '';
-const softBase = new Map();
-
-function captureSoft(rig) {
-  softBase.clear();
-  if (!rig) return;
-  rig.traverse(o => { if (o.isBone) softBase.set(o, o.quaternion.clone()); });
-}
 
 function fireReact(id) {
   reactId = id; reactT = 1;
@@ -1003,25 +959,23 @@ function softLayer(dt) {
   const rig = state.rig;
   if (!rig) return;
   const idle = Math.sin(now() * 1.1) * 0.012 + Math.sin(now() * 0.53) * 0.008;
-  const sp = findBone(rig, 'spine', '');
-  if (sp) rotateWorld(sp, AX, idle * (1 + state.pleasure * 0.02));
+  rotateWorld(findBone(rig, 'spine', ''), AX, idle * (1 + state.pleasure * 0.02));
 
-  if (reactT > 0) {
-    reactT = Math.max(0, reactT - dt * 1.15);
-    const e = Math.sin(reactT * Math.PI) * reactT;
-    const amp = e * (0.05 + state.pleasure * 0.0015);
-    for (const side of ['L', 'R']) {
-      const s = side === 'L' ? 1 : -1;
-      const th = findBone(rig, 'thigh', side);
-      const ca = findBone(rig, 'calf', side);
-      const ua = findBone(rig, 'upperArm', side);
-      if (reactId === 'kick') rotateWorld(th, AX, -amp * 3);
-      if (reactId === 'twist') rotateWorld(th, AZ, s * amp * 1.4);
-      if (reactId === 'shiver') { rotateWorld(ca, AX, Math.sin(now() * 34) * amp); rotateWorld(ua, AZ, s * Math.sin(now() * 30) * amp); }
-      if (reactId === 'arch') rotateWorld(ua, AZ, -s * amp * 1.6);
-      if (reactId === 'gasp' || reactId === 'giggle') rotateWorld(ua, AX, amp * 1.2);
-      if (reactId === 'sock') rotateWorld(ca, AX, amp * 1.8);
-    }
+  if (reactT <= 0) return;
+  reactT = Math.max(0, reactT - dt * 1.15);
+  const e = Math.sin(reactT * Math.PI) * reactT;
+  const amp = e * (0.05 + state.pleasure * 0.0015);
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? 1 : -1;
+    const th = findBone(rig, 'thigh', side);
+    const ca = findBone(rig, 'calf', side);
+    const ua = findBone(rig, 'upperArm', side);
+    if (reactId === 'kick') rotateWorld(th, AX, -amp * 3);
+    if (reactId === 'twist') rotateWorld(th, AZ, s * amp * 1.4);
+    if (reactId === 'shiver') { rotateWorld(ca, AX, Math.sin(now() * 34) * amp); rotateWorld(ua, AZ, s * Math.sin(now() * 30) * amp); }
+    if (reactId === 'arch') rotateWorld(ua, AZ, -s * amp * 1.6);
+    if (reactId === 'gasp' || reactId === 'giggle') rotateWorld(ua, AX, amp * 1.2);
+    if (reactId === 'sock') rotateWorld(ca, AX, amp * 1.8);
   }
 }
 
@@ -1038,9 +992,7 @@ function audio() {
 
 function moan(style) {
   const c = audio();
-  const o = c.createOscillator();
-  const g = c.createGain();
-  const f = c.createBiquadFilter();
+  const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
   f.type = 'bandpass'; f.Q.value = 3.2;
   o.type = style === 'gasp' ? 'sawtooth' : 'sine';
   const t0 = c.currentTime;
@@ -1065,7 +1017,7 @@ function onPointer(e) {
   ptr.y = -(e.clientY / innerHeight) * 2 + 1;
   ray.setFromCamera(ptr, camera);
   if (ray.ray.intersectPlane(_plane, _hit)) {
-    toolHit = _hit.clone();
+    toolHit.copy(_hit);
     state.pleasure = clamp(state.pleasure + 1.1 * state.speed, 0, 100);
     $('#pleBar').style.width = state.pleasure + '%';
     if (Math.random() < 0.09) fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)]);
@@ -1079,8 +1031,9 @@ renderer.domElement.addEventListener('pointerdown', e => { audio(); onPointer(e)
 const clock = new THREE.Clock();
 
 function animate() {
+  requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  const t = now();
+  const tt = now();
 
   controls.update();
 
@@ -1090,36 +1043,34 @@ function animate() {
     $('#pleBar').style.width = state.pleasure + '%';
     $('#stamTxt').textContent = Math.round(state.stamina * 100);
 
-    for (const tt of tentacles) {
-      const pts = tt.base.map((p, i) => p.clone().add(new THREE.Vector3(
-        Math.sin(t * 1.3 + tt.phase + i * 0.4) * 0.03 * i,
-        Math.cos(t * 1.1 + tt.phase + i * 0.3) * 0.02 * i,
-        Math.sin(t * 0.9 + tt.phase + i * 0.5) * 0.03 * i
+    for (const tn of tentacles) {
+      const pts = tn.base.map((p, i) => p.clone().add(new THREE.Vector3(
+        Math.sin(tt * 1.3 + tn.phase + i * 0.4) * 0.028 * i,
+        Math.cos(tt * 1.1 + tn.phase + i * 0.3) * 0.018 * i,
+        Math.sin(tt * 0.9 + tn.phase + i * 0.5) * 0.028 * i
       )));
-      tt.mesh.geometry.dispose();
-      tt.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 8, false);
+      tn.mesh.geometry.dispose();
+      tn.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.019, 8, false);
     }
   }
 
-  if (state.rig) {
-    applyPose();
-    softLayer(dt);
-  }
+  if (state.rig) { applyPose(); softLayer(dt); }
   updateSocks();
   updateSockArms(dt);
   updateSteam(dt);
-  updateTools(dt);
+  updateTools();
 
   if ($('#dbg').classList.contains('on')) {
+    const b = new THREE.Box3().setFromObject(figGroup);
+    const sz = b.getSize(new THREE.Vector3());
     $('#dbg').textContent =
       `fig=${state.figName}\nproxy=${state.proxy}\nrig=${!!state.rig}\n` +
-      `bones=${state.rig ? state.rig.bones.length : 0}\n` +
-      `pose thigh=${poseState.thigh.toFixed(2)} calf=${poseState.calf.toFixed(2)}\n` +
+      `figSize=${sz.x.toFixed(2)} x ${sz.y.toFixed(2)} x ${sz.z.toFixed(2)}\n` +
+      `figPos=${figGroup.position.toArray().map(v => v.toFixed(2)).join(',')}\n` +
       `socks=${state.sockLeft}\npleasure=${state.pleasure.toFixed(1)}`;
   }
 
   renderer.render(scene, camera);
-  requestAnimationFrame(animate);
 }
 
 /* ---------------------------------------------------------------- UI */
@@ -1147,24 +1098,20 @@ async function fillFigs() {
   lists.forEach(l => l.innerHTML = '');
   const ok = [];
   await Promise.all(CANDIDATES.map(async n => {
-    try {
-      const r = await fetch(n, { method: 'HEAD' });
-      if (r.ok) ok.push(n);
-    } catch (_) {}
+    try { const r = await fetch(n, { method: 'HEAD' }); if (r.ok) ok.push(n); } catch (_) {}
   }));
   ok.sort();
-  const all = ['__proxy__', ...ok];
   for (const l of lists) {
-    for (const n of all) {
+    for (const n of ['__proxy__', ...ok]) {
       const b = document.createElement('button');
       b.textContent = n === '__proxy__' ? tr('proxy') : n.replace('.glb', '');
-      if (n === state.figName || (n === '__proxy__' && state.proxy)) b.classList.add('sel');
+      if (n === state.figName) b.classList.add('sel');
       b.onclick = () => {
         state.figName = n === '__proxy__' ? '' : n;
         localStorage.setItem('catcher_fig', state.figName);
         $$('.figs button').forEach(x => x.classList.remove('sel'));
         b.classList.add('sel');
-        if (n === '__proxy__') { figGroup.clear(); const p = buildProxy(); measure(p); placeFigure(p, null); state.figure = p; }
+        if (n === '__proxy__') { figGroup.clear(); const p = buildProxy(); placeFigure(p, null); state.figure = p; state.proxy = true; }
         else loadFigure(n);
       };
       l.appendChild(b);
@@ -1198,19 +1145,14 @@ async function init() {
     buildSockArms();
     buildTools();
 
-    // frame the station
-    const bb = new THREE.Box3().setFromObject(station);
-    const c = bb.getCenter(new THREE.Vector3());
-    const r = bb.getSize(new THREE.Vector3()).length() * 0.5;
-    controls.target.copy(c);
-    camera.position.set(c.x + r * 1.25, c.y + r * 0.55, c.z + r * 2.0);
+    controls.target.set(0, 0.85, 0.12);
+    camera.position.set(1.35, 1.25, 2.35);
     controls.update();
 
     applyLang();
     await fillFigs();
 
-    if (state.figName) await loadFigure(state.figName);
-    else { const p = buildProxy(); measure(p); placeFigure(p, null); state.figure = p; }
+    await loadFigure(state.figName);
 
     document.body.dataset.booted = '1';
     animate();
