@@ -237,22 +237,16 @@ body.dbg #dbg { display: block; }
 </style>
 <script>
 (function () {
-  var seen = false;
   function note(msg) {
     var r = document.getElementById('reason06');
     if (!r) return;
     r.textContent = (r.textContent ? r.textContent + '\n' : '') + msg;
   }
   window.addEventListener('error', function (e) {
-    if (e.filename && /three|jsdelivr/.test(e.filename)) {
-      note('CDN: ' + (e.message || 'Modul nicht ladbar'));
-      return;
-    }
-    seen = true;
+    if (e.filename && /three|jsdelivr/.test(e.filename)) { note('CDN: ' + (e.message || 'Modul nicht ladbar')); return; }
     note('FEHLER: ' + (e.message || 'unbekannt') + ' · Zeile ' + (e.lineno || '?'));
   }, true);
   window.addEventListener('unhandledrejection', function (e) {
-    seen = true;
     note('PROMISE: ' + ((e.reason && e.reason.message) || e.reason));
   });
   setTimeout(function () {
@@ -525,31 +519,31 @@ function moan(power, pitch = 1, style = 'voice') {
   if (now - lastVoice < gate) return;
   lastVoice = now;
   ctx();
-  const tt = audioCtx.currentTime;
+  const at = audioCtx.currentTime;
   const dur = style === 'gasp' ? .16 + power * .2 : style === 'breath' ? .5 + power * .55 : .35 + power * .7;
   const base = style === 'gasp' ? (205 + rnd(0, 55) + power * 40) * pitch
     : (118 + rnd(0, 24) + power * 58) * pitch;
   const out = audioCtx.createGain();
-  out.gain.setValueAtTime(.0001, tt);
-  out.gain.linearRampToValueAtTime((style === 'breath' ? .045 : .08) + power * .07, tt + .06);
-  out.gain.exponentialRampToValueAtTime(.0001, tt + dur);
+  out.gain.setValueAtTime(.0001, at);
+  out.gain.linearRampToValueAtTime((style === 'breath' ? .045 : .08) + power * .07, at + .06);
+  out.gain.exponentialRampToValueAtTime(.0001, at + dur);
   const f = audioCtx.createBiquadFilter();
   f.type = 'bandpass'; f.Q.value = style === 'breath' ? 2.2 : 5;
-  f.frequency.setValueAtTime(500 + power * 380, tt);
-  f.frequency.linearRampToValueAtTime((style === 'gasp' ? 1100 : 760) + power * 500, tt + dur);
+  f.frequency.setValueAtTime(500 + power * 380, at);
+  f.frequency.linearRampToValueAtTime((style === 'gasp' ? 1100 : 760) + power * 500, at + dur);
   f.connect(out); out.connect(audioCtx.destination);
   const partials = style === 'breath' ? [1, 2.02] : [1, 2.02, 3.01];
   partials.forEach((m, i) => {
     const o = audioCtx.createOscillator();
     o.type = i ? 'triangle' : 'sawtooth';
-    o.frequency.setValueAtTime(base * m, tt);
-    o.frequency.linearRampToValueAtTime(base * m * (1.05 + power * .1), tt + dur);
+    o.frequency.setValueAtTime(base * m, at);
+    o.frequency.linearRampToValueAtTime(base * m * (1.05 + power * .1), at + dur);
     const g = audioCtx.createGain(); g.gain.value = i ? .3 : 1;
     const lfo = audioCtx.createOscillator(); lfo.frequency.value = (style === 'breath' ? 3.4 : 5.2) + i;
     const lg = audioCtx.createGain(); lg.gain.value = 4 + power * 5;
     lfo.connect(lg); lfo.connect(o.frequency);
     o.connect(g); g.connect(f);
-    o.start(tt); o.stop(tt + dur + .05); lfo.start(tt); lfo.stop(tt + dur + .05);
+    o.start(at); o.stop(at + dur + .05); lfo.start(at); lfo.stop(at + dur + .05);
   });
 }
 
@@ -1392,7 +1386,7 @@ function buildSockArms(S, gy, backWall) {
   });
 }
 
-function updateSockArms(dt, tt) {
+function updateSockArms(dt, now) {
   sockArms.forEach((arm, i) => {
     const pull = clamp((i === 0 ? S.sockR : S.sockL) / 100, 0, 1);
     const wantReach = pull > .001 && arm.retract < .6 ? 1 : 0;
@@ -1409,15 +1403,15 @@ function updateSockArms(dt, tt) {
     }
     if (pull < .18) arm.reacted = false;
 
-    const tug = Math.sin(tt * 8.5 + i * 2) * .004 * (1 - arm.retract);
+    const tug = Math.sin(now * 8.5 + i * 2) * .004 * (1 - arm.retract);
     const sockPt = new THREE.Vector3().lerpVectors(arm.start, arm.end, pull);
     sockPt.x += arm.side * .04 * TORSO;
     sockPt.y += tug;
     const park = arm.base.clone().add(new THREE.Vector3(arm.side * .07 * TORSO, .22 * TORSO, .05 * TORSO));
     const f = arm.reach * (1 - arm.retract);
     const target = park.clone().lerp(sockPt, f);
-    target.y += Math.sin(tt * 21 + i * 2) * .0012 * arm.reach;
-    target.x += Math.sin(tt * 14 + i) * .0009 * arm.reach;
+    target.y += Math.sin(now * 21 + i * 2) * .0012 * arm.reach;
+    target.x += Math.sin(now * 14 + i) * .0009 * arm.reach;
 
     const mid = arm.base.clone().lerp(target, .55);
     mid.x += arm.side * .095 * TORSO;
@@ -1427,10 +1421,10 @@ function updateSockArms(dt, tt) {
     placeSeg(arm.upper, arm.base, mid);
     placeSeg(arm.fore, mid, target);
     arm.elbow.position.copy(mid);
-    arm.elbow.scale.setScalar(1 + Math.sin(tt * 3) * .03);
+    arm.elbow.scale.setScalar(1 + Math.sin(now * 3) * .03);
     arm.hand.position.copy(target);
     arm.hand.quaternion.setFromUnitVectors(AY, new THREE.Vector3(0, -1, .18).normalize());
-    arm.hand.rotateZ(Math.sin(tt * 5 + i) * .05);
+    arm.hand.rotateZ(Math.sin(now * 5 + i) * .05);
     const grip = clamp((arm.reach - .72) * 3.6, 0, 1) * (1 - arm.retract);
     arm.jaws.forEach((j, k) => { j.rotation.z = (k ? -1 : 1) * grip * .8; });
   });
@@ -1619,26 +1613,26 @@ function fireReact(id, amp = 1) {
   react.id = id; react.t = 0; react.dur = rnd(.55, 1.5); react.amp = amp;
 }
 
-function softLayer(tt) {
+function softLayer(now) {
   if (!softBase.length) return;
   softBase.forEach(o => o.b.quaternion.copy(o.q));
-  const br = Math.sin(tt * 1.75) * .5 + .5;
+  const br = Math.sin(now * 1.75) * .5 + .5;
   const ex = clamp(tickle * .8 + feetT * .6 + S.pleasure / 190, 0, 1.4);
   const rot = (b, ax, a) => { if (b) rotateWorld(b, ax, a); };
 
   rot(bones.spine, AX, -.011 * br + .022 * ex);
   rot(rBones.chest[0], AX, -.007 * br - .008 * ex);
   rot(bones.head, AX, .009 * br - .016 * ex);
-  rot(bones.head, AZ, Math.sin(tt * .62) * .035);
-  rot(bones.head, AY, Math.sin(tt * .41) * .05);
+  rot(bones.head, AZ, Math.sin(now * .62) * .035);
+  rot(bones.head, AY, Math.sin(now * .41) * .05);
   rBones.upperArm.forEach((b, i) => {
     const s = i ? 1 : -1;
     rot(b, AZ, s * (.022 * br + .03 * ex));
-    rot(b, AX, Math.sin(tt * .8 + i) * .018);
+    rot(b, AX, Math.sin(now * .8 + i) * .018);
   });
-  rBones.wrist.forEach((b, i) => rot(b, AX, Math.sin(tt * 1.3 + i * 2) * .06 * (.3 + ex)));
-  rBones.thigh.forEach((b, i) => rot(b, AX, Math.sin(tt * .7 + i * 1.4) * .012));
-  rBones.ankle.forEach((b, i) => rot(b, AX, Math.sin(tt * 1.1 + i) * .03 * (.2 + ex)));
+  rBones.wrist.forEach((b, i) => rot(b, AX, Math.sin(now * 1.3 + i * 2) * .06 * (.3 + ex)));
+  rBones.thigh.forEach((b, i) => rot(b, AX, Math.sin(now * .7 + i * 1.4) * .012));
+  rBones.ankle.forEach((b, i) => rot(b, AX, Math.sin(now * 1.1 + i) * .03 * (.2 + ex)));
 
   if (react.t < react.dur) {
     const k = clamp(react.t / react.dur, 0, 1);
@@ -1865,11 +1859,11 @@ function updateDbg() {
 
 /* ---------- Loop ---------- */
 const clock = new THREE.Clock();
-let t = 0;
+let tc = 0;
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), .05);
-  t += dt;
+  tc += dt;
 
   if (sockAnim) {
     sockAnim.t += dt;
@@ -1882,14 +1876,14 @@ function loop() {
 
   if (model && !S.frozen) tick(dt);
   if (model) {
-    softLayer(t);
-    if (headGrp) headGrp.rotation.z = Math.sin(t * 7) * .05 * mood;
+    softLayer(tc);
+    if (headGrp) headGrp.rotation.z = Math.sin(tc * 7) * .05 * mood;
     if (tailGrp) {
-      tailGrp.rotation.z = Math.sin(t * .8) * .16 + Math.sin(t * 2.3) * .05;
-      tailGrp.rotation.x = Math.sin(t * 1.1) * .07;
+      tailGrp.rotation.z = Math.sin(tc * .8) * .16 + Math.sin(tc * 2.3) * .05;
+      tailGrp.rotation.x = Math.sin(tc * 1.1) * .07;
     }
-    group.position.y = Math.sin(t * 1.75) * .0022;
-    group.rotation.z = Math.sin(t * .55) * .004;
+    group.position.y = Math.sin(tc * 1.75) * .0022;
+    group.rotation.z = Math.sin(tc * .55) * .004;
     updateDbg();
   }
   updateSteam(dt);
@@ -1898,36 +1892,36 @@ function loop() {
     const ex = 1 + tickle * 1.4 + feetT * .9;
     tentacles.forEach(tt => {
       if (tt.node) {
-        tt.node.rotation.z = Math.sin(t * tt.speed + tt.phase) * tt.amp * ex;
-        tt.node.rotation.x = Math.cos(t * tt.speed * .8 + tt.phase) * tt.amp * .5 * ex;
+        tt.node.rotation.z = Math.sin(tc * tt.speed + tt.phase) * tt.amp * ex;
+        tt.node.rotation.x = Math.cos(tc * tt.speed * .8 + tt.phase) * tt.amp * .5 * ex;
         return;
       }
       tt.joints.forEach((j, i) => {
         const a = tt.amp * (0.28 + i * .14) * ex;
-        j.rotation.z = Math.sin(t * tt.speed + tt.phase + i * .55) * a;
-        j.rotation.x = Math.cos(t * tt.speed * .78 + tt.phase + i * .42) * a * .7;
+        j.rotation.z = Math.sin(tc * tt.speed + tt.phase + i * .55) * a;
+        j.rotation.x = Math.cos(tc * tt.speed * .78 + tt.phase + i * .42) * a * .7;
       });
     });
     mechArms.forEach(ma => {
       ma.joints.forEach((j, i) => {
-        j.rotation.z = Math.sin(t * .82 + ma.phase + i * .85) * ma.amp * ex;
-        j.rotation.x = Math.sin(t * .57 + ma.phase + i * .65) * ma.amp * .8 * ex;
+        j.rotation.z = Math.sin(tc * .82 + ma.phase + i * .85) * ma.amp * ex;
+        j.rotation.x = Math.sin(tc * .57 + ma.phase + i * .65) * ma.amp * .8 * ex;
       });
-      if (ma.grip) ma.grip.rotation.z = Math.sin(t * 2.6 + ma.phase) * .45;
+      if (ma.grip) ma.grip.rotation.z = Math.sin(tc * 2.6 + ma.phase) * .45;
     });
-    updateSockArms(dt, t);
+    updateSockArms(dt, tc);
   }
 
   if (toolGroup.visible) {
     const vib = S.sole === 'electric' ? .0035 : .0009;
-    toolGroup.rotation.z = Math.sin(t * 18) * .1 + Math.sin(t * 90) * vib;
-    toolGroup.position.y += Math.sin(t * 16) * .0006;
-    const wig = Math.sin(t * 11);
+    toolGroup.rotation.z = Math.sin(tc * 18) * .1 + Math.sin(tc * 90) * vib;
+    toolGroup.position.y += Math.sin(tc * 16) * .0006;
+    const wig = Math.sin(tc * 11);
     toolFingers.forEach((chain, i) => chain.forEach((j, k) => {
       j.rotation.x = .24 + k * .16 + wig * .1 * (1 + k * .4) * (i % 2 ? -1 : 1);
     }));
-    toolBristles.forEach(b => { b.rotation.y = t * (S.sole === 'electric' ? 9 : 1.2); });
-    toolLeds.forEach(l => { l.material.emissiveIntensity = 1.2 + Math.sin(t * 24) * 1.1; });
+    toolBristles.forEach(b => { b.rotation.y = tc * (S.sole === 'electric' ? 9 : 1.2); });
+    toolLeds.forEach(l => { l.material.emissiveIntensity = 1.2 + Math.sin(tc * 24) * 1.1; });
   }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
   if (S.pouring > 0) {
