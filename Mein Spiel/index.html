@@ -16,15 +16,20 @@
     font-size:13px; color:#ffb4b4; white-space:pre-wrap; line-height:1.5; }
   #bootErr.on { display:grid; }
 
-  #hud { position:fixed; top:0; left:0; right:0; height:52px; display:flex; align-items:center;
-    gap:14px; padding:0 16px; background:linear-gradient(#0f131bdd,#0f131b00); z-index:20;
+  #hud { position:fixed; top:0; left:0; right:0; height:56px; display:flex; align-items:center;
+    gap:12px; padding:0 16px; background:linear-gradient(#0f131bdd,#0f131b00); z-index:20;
     pointer-events:none; }
   #hud .brand { font-weight:700; letter-spacing:.16em; font-size:12px; color:#8fa4c8; }
-  #hud .bar { flex:1; height:6px; border-radius:3px; background:#1c2331; overflow:hidden; }
-  #hud .bar i { display:block; height:100%; width:0%; background:linear-gradient(90deg,#4fd1a5,#f2c14e,#ef6b6b);
-    transition:width .25s; }
-  #hud .meters { display:flex; gap:12px; font-size:11px; color:#7f8ea8; }
+  #hud .stack { flex:1; display:flex; flex-direction:column; gap:4px; }
+  #hud .bar { height:6px; border-radius:3px; background:#1c2331; overflow:hidden; }
+  #hud .bar i { display:block; height:100%; width:0%; transition:width .2s; }
+  #hud .bar.ple i { background:linear-gradient(90deg,#4fd1a5,#f2c14e,#ef6b6b); }
+  #hud .bar.sta i { background:linear-gradient(90deg,#4f8fd1,#7fd1e8); }
+  #hud .meters { display:flex; gap:10px; font-size:11px; color:#8d9cb6; align-items:center; }
+  #hud .meters b { color:#dbe4f2; font-weight:600; }
   #hud button { pointer-events:auto; }
+  #zoneTag { font-size:11px; padding:3px 9px; border-radius:20px; background:#1b2534;
+    border:1px solid #2c3a4e; color:#9fb0c9; min-width:74px; text-align:center; }
 
   button { font:inherit; font-size:12px; padding:7px 12px; border-radius:8px; cursor:pointer;
     border:1px solid #2b3446; background:#182030; color:#dbe4f2; transition:.15s; }
@@ -35,31 +40,35 @@
   #toolbar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:20;
     display:flex; gap:8px; padding:8px; border-radius:14px; background:#121822dd;
     border:1px solid #232c3d; backdrop-filter:blur(8px); }
-  #toolbar .tool { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:64px;
+  #toolbar .tool { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:66px;
     padding:8px 6px; border-radius:10px; border:1px solid transparent; background:#182030; cursor:pointer;
-    font-size:10px; color:#93a3bd; }
+    font-size:10px; color:#93a3bd; user-select:none; }
   #toolbar .tool .ic { font-size:17px; }
   #toolbar .tool.on { border-color:#4fd1a5; background:#1d3a31; color:#c9ffe9; }
+
+  #camBar { position:fixed; right:16px; bottom:16px; z-index:20; display:flex; flex-direction:column; gap:6px; }
+  #camBar button { width:96px; font-size:11px; }
 
   #startWin, #settingsWin { position:fixed; inset:0; z-index:40; display:grid; place-items:center;
     background:rgba(8,10,15,.86); backdrop-filter:blur(6px); }
   #settingsWin { display:none; }
-  .card { width:min(560px,92vw); max-height:86vh; overflow:auto; background:#111722;
+  .card { width:min(640px,94vw); max-height:88vh; overflow:auto; background:#111722;
     border:1px solid #26303f; border-radius:16px; padding:22px; }
   .card h2 { margin:0 0 4px; font-size:18px; }
   .card p.sub { margin:0 0 18px; font-size:12px; color:#8291a8; line-height:1.5; }
   .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
-  .figs { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:6px;
-    max-height:230px; overflow:auto; margin-bottom:16px; }
-  .figs button { text-align:left; font-size:11px; padding:8px; }
+  .figs { display:grid; grid-template-columns:repeat(auto-fill,minmax(126px,1fr)); gap:6px;
+    max-height:250px; overflow:auto; margin-bottom:16px; }
+  .figs button { text-align:left; font-size:11px; padding:8px; overflow:hidden; text-overflow:ellipsis; }
   .figs button.sel { border-color:#4fd1a5; background:#1d3a31; }
+  .grp { font-size:10px; letter-spacing:.12em; color:#6b7b95; margin:4px 0 6px; }
 
-  #toast { position:fixed; left:50%; top:64px; transform:translate(-50%,-12px); z-index:60;
+  #toast { position:fixed; left:50%; top:66px; transform:translate(-50%,-12px); z-index:60;
     padding:9px 15px; border-radius:10px; background:#1a2333ee; border:1px solid #33405a;
     font-size:12px; opacity:0; pointer-events:none; transition:.25s; }
   #toast.on { opacity:1; transform:translate(-50%,0); }
 
-  #dbg { position:fixed; left:12px; top:60px; z-index:30; display:none; font:11px/1.5 ui-monospace,monospace;
+  #dbg { position:fixed; left:12px; top:64px; z-index:30; display:none; font:11px/1.5 ui-monospace,monospace;
     color:#9ff0c8; background:#0b1018cc; border:1px solid #1e2a38; border-radius:8px; padding:8px 10px;
     max-height:60vh; overflow:auto; white-space:pre; }
   #dbg.on { display:block; }
@@ -72,8 +81,12 @@
 
 <header id="hud">
   <span class="brand">CATCHER</span>
-  <div class="bar"><i id="pleBar"></i></div>
-  <div class="meters"><span id="stamTxt">100</span><span id="sockTxt">2/2</span></div>
+  <div class="stack">
+    <div class="bar ple"><i id="pleBar"></i></div>
+    <div class="bar sta"><i id="staBar" style="width:100%"></i></div>
+  </div>
+  <span id="zoneTag">—</span>
+  <div class="meters"><span id="stamTxt">100</span><span id="sockTxt">2/2</span><span id="shoeTxt">2/2</span></div>
   <button id="btnSettings" data-t="settings">Einstellungen</button>
   <button id="btnStop" data-t="stop" class="ghost">Stopp</button>
 </header>
@@ -86,10 +99,17 @@
   <div class="tool" data-tool="oil"><span class="ic">🧴</span><span data-t="tOil">Öl</span></div>
 </div>
 
+<div id="camBar">
+  <button data-cam="front" data-t="camFront">Front</button>
+  <button data-cam="side" data-t="camSide">Seite</button>
+  <button data-cam="feet" data-t="camFeet">Füße</button>
+  <button data-cam="free" data-t="camFree">Frei</button>
+</div>
+
 <div id="startWin">
   <div class="card">
     <h2 data-t="title">Catcher</h2>
-    <p class="sub" data-t="intro">Figur wählen, Start drücken. Die Arme greifen die Socken, die Tentakel übernehmen danach.</p>
+    <p class="sub" data-t="intro">Figur wählen, Start drücken. Erst ziehen die Arme Socken und Schuhe, dann übernehmen die Tentakel. Mit der Maus reizt du die markierte Stelle.</p>
     <div class="row">
       <button id="btnStart" data-t="start">Start</button>
       <button id="btnLang">EN</button>
@@ -106,8 +126,13 @@
     <div class="row">
       <button id="btnMist" class="on" data-t="mist">Dampf</button>
       <button id="btnSocks" class="on" data-t="socks">Socken</button>
+      <button id="btnShoes" class="on" data-t="shoes">Schuhe</button>
+      <button id="btnAuto" data-t="auto">Autopilot</button>
       <button id="btnSpeed" data-t="speed">Tempo</button>
+      <button id="btnSound" class="on" data-t="sound">Ton</button>
     </div>
+    <p class="sub" data-t="hintZones">Zonen: Sohlen und Zehen reagieren am stärksten, Achseln und Ohren am schnellsten.</p>
+    <div class="grp" data-t="figGroup">FIGUR</div>
     <div class="figs" id="figList2"></div>
     <div class="row"><button id="btnClose" data-t="close">Schließen</button></div>
   </div>
@@ -151,25 +176,36 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-/* ---------------------------------------------------------------- helpers */
+/* ================================================================ helpers */
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp  = (a, b, x) => a + (b - a) * x;
 const rnd   = (a, b) => a + Math.random() * (b - a);
+const pick  = arr => arr[Math.floor(Math.random() * arr.length)];
 const now   = () => performance.now() / 1000;
 
 const LANG = {
-  de: { title:'Catcher', intro:'Figur wählen, Start drücken. Die Arme greifen die Socken, die Tentakel übernehmen danach.',
-        start:'Start', settings:'Einstellungen', stop:'Stopp', mist:'Dampf', socks:'Socken', speed:'Tempo',
-        close:'Schließen', tFingers:'Finger', tFeather:'Feder', tBrush:'Bürste', tEbrush:'E-Brush', tOil:'Öl',
-        none:'Keine Figur', figErr:'Figur fehlerhaft', started:'Läuft', stopped:'Gestoppt',
-        socksDone:'Socken weg', proxy:'Platzhalter' },
-  en: { title:'Catcher', intro:'Pick a figure, press start. The arms grab the socks, the tentacles take over after.',
-        start:'Start', settings:'Settings', stop:'Stop', mist:'Mist', socks:'Socks', speed:'Speed',
-        close:'Close', tFingers:'Fingers', tFeather:'Feather', tBrush:'Brush', tEbrush:'E-Brush', tOil:'Oil',
-        none:'No figure', figErr:'Figure faulty', started:'Running', stopped:'Stopped',
-        socksDone:'Socks off', proxy:'Placeholder' }
+  de: {
+    title:'Catcher', intro:'Figur wählen, Start drücken. Erst ziehen die Arme Socken und Schuhe, dann übernehmen die Tentakel. Mit der Maus reizt du die markierte Stelle.',
+    start:'Start', settings:'Einstellungen', stop:'Stopp', mist:'Dampf', socks:'Socken', shoes:'Schuhe',
+    auto:'Autopilot', speed:'Tempo', sound:'Ton', close:'Schließen', figGroup:'FIGUR',
+    hintZones:'Zonen: Sohlen und Zehen reagieren am stärksten, Achseln und Ohren am schnellsten.',
+    tFingers:'Finger', tFeather:'Feder', tBrush:'Bürste', tEbrush:'E-Brush', tOil:'Öl',
+    camFront:'Front', camSide:'Seite', camFeet:'Füße', camFree:'Frei',
+    started:'Läuft', stopped:'Gestoppt', socksDone:'Socken weg', shoesDone:'Schuhe weg',
+    figErr:'Figur fehlerhaft', overstim:'Überreizt', calm:'Erholt sich'
+  },
+  en: {
+    title:'Catcher', intro:'Pick a figure and press start. The arms pull socks and shoes first, then the tentacles take over. Hover with the mouse to tease the marked spot.',
+    start:'Start', settings:'Settings', stop:'Stop', mist:'Mist', socks:'Socks', shoes:'Shoes',
+    auto:'Autopilot', speed:'Speed', sound:'Sound', close:'Close', figGroup:'FIGURE',
+    hintZones:'Zones: soles and toes react hardest, armpits and ears fastest.',
+    tFingers:'Fingers', tFeather:'Feather', tBrush:'Brush', tEbrush:'E-Brush', tOil:'Oil',
+    camFront:'Front', camSide:'Side', camFeet:'Feet', camFree:'Free',
+    started:'Running', stopped:'Stopped', socksDone:'Socks off', shoesDone:'Shoes off',
+    figErr:'Figure faulty', overstim:'Overstimulated', calm:'Recovering'
+  }
 };
 let lang = localStorage.getItem('catcher_lang') || 'de';
 const tr = k => (LANG[lang] && LANG[lang][k]) || LANG.de[k] || k;
@@ -178,7 +214,6 @@ function applyLang() {
   document.documentElement.lang = lang;
   $('#btnLang').textContent = lang === 'de' ? 'EN' : 'DE';
 }
-
 function toast(msg) {
   const el = $('#toast');
   el.textContent = msg;
@@ -187,14 +222,59 @@ function toast(msg) {
   toast._h = setTimeout(() => el.classList.remove('on'), 1900);
 }
 
-/* ---------------------------------------------------------------- state */
-const state = {
-  running: false, pleasure: 0, stamina: 1, mist: true, socksOn: true, speed: 1,
-  tool: 'fingers', figure: null, rig: null, proxy: false, sockLeft: 2,
-  figName: new URLSearchParams(location.search).get('fig') || localStorage.getItem('catcher_fig') || 'komano.glb'
+/* ================================================================ data */
+const FIGURES = [
+  { f: 'komano.glb', n: 'Komano', g: 'ZZZ' },
+  { f: 'Wise_Swimwear_Outfit_SegsUltimate_4.4.glb', n: 'Wise', g: 'ZZZ' },
+  { f: 'Xiao_GooEngine16.glb', n: 'Xiao', g: 'ZZZ' },
+  { f: 'Xingqiu_SegsUltimate_1Ln8PdI.glb', n: 'Xingqiu', g: 'ZZZ' },
+  { f: 'Gorou_UrNPi9O.glb', n: 'Gorou', g: 'ZZZ' },
+  { f: 'Itto_v-1.glb', n: 'Itto', g: 'ZZZ' },
+  { f: 'Diluc_SegsUltimate.glb', n: 'Diluc', g: 'Fantasy' },
+  { f: 'Seth_Lowell_SegsUltimate_4.5.glb', n: 'Seth Lowell', g: 'Fantasy' },
+  { f: 'Sunspot_NSFW_V2.glb', n: 'Sunspot', g: 'Fantasy' },
+  { f: 'Fyrakk_IK_v1-3.glb', n: 'Fyrakk', g: 'Warcraft' },
+  { f: 'Iridikron_IK_v1-2.glb', n: 'Iridikron', g: 'Warcraft' },
+  { f: 'Kultiran_base_IKv1-3.glb', n: 'Kul Tiran', g: 'Warcraft' },
+  { f: 'Orc_base_IK_v1-7.glb', n: 'Orc', g: 'Warcraft' },
+  { f: 'TrollM_v1.0.glb', n: 'Troll', g: 'Warcraft' },
+  { f: 'Zandalari_base_IK_v1-4.glb', n: 'Zandalari', g: 'Warcraft' },
+  { f: 'Wan.glb', n: 'Wan', g: 'Sonstige' },
+  { f: 'rckke_toy_bonnie_clothes.glb', n: 'Bonnie', g: 'Sonstige' }
+];
+
+const ZONES = {
+  toe:    { label:'Zehen', mult: 2.6, react: ['squeal', 'kick', 'jolt'] },
+  sole:   { label:'Sohle', mult: 2.3, react: ['squeal', 'curl', 'kick', 'shiver'] },
+  foot:   { label:'Fuß',   mult: 1.8, react: ['giggle', 'kick'] },
+  calf:   { label:'Wade',  mult: 1.3, react: ['giggle', 'shiver'] },
+  knee:   { label:'Knie',  mult: 1.2, react: ['kick', 'giggle'] },
+  thigh:  { label:'Schenkel', mult: 1.1, react: ['twist', 'giggle'] },
+  side:   { label:'Seite', mult: 1.5, react: ['twist', 'squirm'] },
+  belly:  { label:'Bauch', mult: 1.4, react: ['squirm', 'gasp'] },
+  armpit: { label:'Achsel', mult: 1.9, react: ['arch', 'gasp', 'squeal'] },
+  arm:    { label:'Arm',   mult: 1.0, react: ['giggle'] },
+  neck:   { label:'Hals',  mult: 1.8, react: ['shiver', 'arch'] },
+  ear:    { label:'Ohr',   mult: 2.0, react: ['shiver', 'giggle', 'jolt'] },
+  tail:   { label:'Schwanz', mult: 2.4, react: ['jolt', 'squeal'] },
+  torso:  { label:'Rumpf', mult: 1.2, react: ['giggle'] }
 };
 
-/* ---------------------------------------------------------------- renderer */
+const TOOL_MULT = { fingers: 1.0, feather: 0.8, brush: 1.25, ebrush: 1.6, oil: 0.6 };
+
+/* ================================================================ state */
+const state = {
+  running: false, auto: false, sound: true,
+  pleasure: 0, stamina: 1, overstim: 0,
+  mist: true, socksOn: true, shoesOn: true, speed: 1,
+  tool: 'fingers', zone: 'torso',
+  figure: null, rig: null, proxy: false,
+  sockLeft: 2, shoeLeft: 2,
+  figName: new URLSearchParams(location.search).get('fig')
+        || localStorage.getItem('catcher_fig') || FIGURES[0].f
+};
+
+/* ================================================================ renderer */
 const stage = $('#stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -207,56 +287,59 @@ stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a2029);
-scene.fog = new THREE.Fog(0x1a2029, 6.5, 15);
+scene.fog = new THREE.Fog(0x1a2029, 7, 17);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 60);
-camera.position.set(1.35, 1.25, 2.35);
+camera.position.set(1.5, 1.35, 2.7);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.85, 0.12);
+controls.target.set(0, 0.8, 0.1);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 1.0;
-controls.maxDistance = 6;
-controls.maxPolarAngle = Math.PI * 0.54;
+controls.minDistance = 0.8;
+controls.maxDistance = 7;
+controls.maxPolarAngle = Math.PI * 0.55;
 controls.update();
 
-/* ---------------------------------------------------------------- lights */
-scene.add(new THREE.HemisphereLight(0xd7e4ff, 0x2a2f3a, 0.85));
+/* ================================================================ lights */
+scene.add(new THREE.HemisphereLight(0xd7e4ff, 0x2a2f3a, 0.8));
 
-const key = new THREE.DirectionalLight(0xfff2e2, 2.2);
-key.position.set(2.4, 4.2, 3.0);
-key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
-key.shadow.camera.near = 0.5;
-key.shadow.camera.far = 16;
-key.shadow.camera.left = -3; key.shadow.camera.right = 3;
-key.shadow.camera.top = 4;   key.shadow.camera.bottom = -1;
-key.shadow.bias = -0.0009;
-scene.add(key);
+const keyLight = new THREE.DirectionalLight(0xfff2e2, 2.2);
+keyLight.position.set(2.4, 4.2, 3.0);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 16;
+keyLight.shadow.camera.left = -3; keyLight.shadow.camera.right = 3;
+keyLight.shadow.camera.top = 4;   keyLight.shadow.camera.bottom = -1;
+keyLight.shadow.bias = -0.0009;
+scene.add(keyLight);
 
-const fill = new THREE.DirectionalLight(0xa9c6ff, 0.9);
-fill.position.set(-3.2, 2.2, 1.8);
-scene.add(fill);
+const fillLight = new THREE.DirectionalLight(0xa9c6ff, 0.9);
+fillLight.position.set(-3.2, 2.2, 1.8);
+scene.add(fillLight);
 
-const rim = new THREE.DirectionalLight(0xffc9a0, 1.2);
-rim.position.set(-1.2, 2.6, -3.4);
-scene.add(rim);
+const rimLight = new THREE.DirectionalLight(0xffc9a0, 1.2);
+rimLight.position.set(-1.2, 2.6, -3.4);
+scene.add(rimLight);
 
-/* ---------------------------------------------------------------- materials */
-const darkMat  = new THREE.MeshStandardMaterial({ color: 0x232a35, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.9 });
-const padMat   = new THREE.MeshStandardMaterial({ color: 0x333c4c, roughness: 0.92, metalness: 0.05 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0xc3ccd9, roughness: 0.24, metalness: 0.9, envMapIntensity: 1.4 });
-const redMat   = new THREE.MeshStandardMaterial({ color: 0xc23a44, roughness: 0.45, metalness: 0.3, envMapIntensity: 1.1 });
-const ledMat   = new THREE.MeshStandardMaterial({ color: 0x7ef0c0, emissive: 0x2bd58f, emissiveIntensity: 2.4 });
-const rubberMat= new THREE.MeshStandardMaterial({ color: 0x191d24, roughness: 0.95, metalness: 0.02 });
-const sockMat  = new THREE.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.94, metalness: 0.0 });
-const sockMat2 = new THREE.MeshStandardMaterial({ color: 0xd4c9b6, roughness: 0.94, metalness: 0.0 });
+/* ================================================================ materials */
+const darkMat   = new THREE.MeshStandardMaterial({ color: 0x232a35, roughness: 0.7, metalness: 0.3, envMapIntensity: 0.9 });
+const padMat    = new THREE.MeshStandardMaterial({ color: 0x333c4c, roughness: 0.92, metalness: 0.05 });
+const steelMat  = new THREE.MeshStandardMaterial({ color: 0xc3ccd9, roughness: 0.24, metalness: 0.9, envMapIntensity: 1.4 });
+const redMat    = new THREE.MeshStandardMaterial({ color: 0xc23a44, roughness: 0.45, metalness: 0.3, envMapIntensity: 1.1 });
+const ledMat    = new THREE.MeshStandardMaterial({ color: 0x7ef0c0, emissive: 0x2bd58f, emissiveIntensity: 2.4 });
+const rubberMat = new THREE.MeshStandardMaterial({ color: 0x191d24, roughness: 0.95, metalness: 0.02 });
+const strapMat  = new THREE.MeshStandardMaterial({ color: 0x3b2a2c, roughness: 0.85 });
+const sockMat   = new THREE.MeshStandardMaterial({ color: 0xe8e2d6, roughness: 0.94 });
+const sockMat2  = new THREE.MeshStandardMaterial({ color: 0xd4c9b6, roughness: 0.94 });
+const shoeMat   = new THREE.MeshStandardMaterial({ color: 0x2e333c, roughness: 0.7, metalness: 0.15 });
+const shoeMat2  = new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.6 });
 
-/* ---------------------------------------------------------------- floor */
+/* ================================================================ floor */
 const floorTex = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
@@ -266,10 +349,10 @@ const floorTex = (() => {
     g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`;
     g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(9, 9);
-  return t;
+  const tx = new THREE.CanvasTexture(c);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  tx.repeat.set(9, 9);
+  return tx;
 })();
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(34, 34),
@@ -279,7 +362,7 @@ floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-/* ---------------------------------------------------------------- world */
+/* ================================================================ world */
 const world = new THREE.Group();
 scene.add(world);
 const station = new THREE.Group();
@@ -291,7 +374,6 @@ const GEO = {
   sph: new THREE.SphereGeometry(1, 22, 16),
   tor: new THREE.TorusGeometry(1, 0.09, 12, 40)
 };
-
 function box(w, h, d, mat, x, y, z, parent = station) {
   const m = new THREE.Mesh(GEO.box, mat);
   m.scale.set(w, h, d); m.position.set(x, y, z);
@@ -305,122 +387,138 @@ function cyl(r, h, mat, x, y, z, parent = station) {
   parent.add(m); return m;
 }
 
-/* ---------------------------------------------------------------- station */
+/* ================================================================ station */
 const S = {
-  seatY: 0.62, hipX: 0.15, baseW: 1.6, baseD: 1.9, towerX: 0.68,
-  frontZ: 0.74, footZ: 0.62, footY: 0.26, wallTop: 0.24, topY: 1.92, vents: []
+  seatY: 0.66, hipX: 0.16, baseW: 1.72, baseD: 2.0, towerX: 0.74,
+  frontZ: 0.78, footZ: 0.6, footY: 0.28, wallTop: 0.26, topY: 1.96, vents: []
 };
 
 function buildStation() {
-  // two-stage base
-  box(S.baseW + 0.4, 0.09, S.baseD + 0.3, darkMat, 0, 0.045, 0);
-  box(S.baseW, 0.09, S.baseD, padMat, 0, 0.135, 0);
-  box(S.baseW - 0.22, 0.05, S.baseD - 0.22, darkMat, 0, 0.2, 0);
+  box(S.baseW + 0.44, 0.1, S.baseD + 0.34, darkMat, 0, 0.05, 0);
+  box(S.baseW, 0.1, S.baseD, padMat, 0, 0.15, 0);
+  box(S.baseW - 0.24, 0.06, S.baseD - 0.24, darkMat, 0, 0.22, 0);
 
-  // seat column + shell
-  box(0.46, S.seatY - 0.2, 0.5, darkMat, 0, (S.seatY + 0.2) / 2, -0.34);
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.34, 0.48, 24, 1, true, 0, Math.PI), padMat);
+  box(0.48, S.seatY - 0.22, 0.52, darkMat, 0, (S.seatY + 0.22) / 2, -0.36);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 24, 1, true, 0, Math.PI), padMat);
   shell.rotation.set(Math.PI / 2, 0, Math.PI);
-  shell.position.set(0, S.seatY + 0.2, -0.55);
+  shell.position.set(0, S.seatY + 0.2, -0.58);
   shell.castShadow = true; shell.receiveShadow = true;
   station.add(shell);
-  box(0.62, 0.12, 0.56, padMat, 0, S.seatY - 0.04, -0.3);
+  box(0.64, 0.13, 0.58, padMat, 0, S.seatY - 0.04, -0.32);
 
-  // side towers
   for (const s of [-1, 1]) {
     const tx = s * S.towerX;
-    box(0.19, 1.1, 0.22, redMat, tx, 0.2 + 0.55, -0.08);
-    box(0.25, 0.09, 0.28, darkMat, tx, 0.2 + 1.12, -0.08);
-    box(0.09, 0.38, 0.3, padMat, tx - s * 0.14, 0.9, 0.02);
-    box(0.03, 0.55, 0.03, ledMat, tx + s * 0.105, 0.82, 0.05);
-    box(0.3, 0.07, 0.11, steelMat, tx - s * 0.11, 1.13, 0.02);
+    box(0.2, 1.16, 0.24, redMat, tx, 0.22 + 0.58, -0.08);
+    box(0.27, 0.1, 0.3, darkMat, tx, 0.22 + 1.18, -0.08);
+    box(0.1, 0.4, 0.32, padMat, tx - s * 0.15, 0.94, 0.02);
+    box(0.032, 0.6, 0.032, ledMat, tx + s * 0.11, 0.86, 0.06);
+    box(0.32, 0.08, 0.12, steelMat, tx - s * 0.12, 1.19, 0.02);
+    // cable bundle to base
+    const cable = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.014, 6, 18, Math.PI * 0.9), rubberMat);
+    cable.position.set(tx, 0.26, -0.02);
+    cable.rotation.set(0, Math.PI / 2, 0);
+    station.add(cable);
   }
 
-  // low front wall with grommets
-  box(S.baseW * 0.92, S.wallTop, 0.11, darkMat, 0, 0.2 + S.wallTop / 2, S.frontZ);
+  box(S.baseW * 0.92, S.wallTop, 0.12, darkMat, 0, 0.22 + S.wallTop / 2, S.frontZ);
   for (let i = 0; i < 4; i++) {
     const ring = new THREE.Mesh(GEO.tor, steelMat);
     ring.scale.setScalar(0.05);
-    ring.position.set(-S.baseW * 0.4 + 0.16 + i * ((S.baseW * 0.8 - 0.32) / 3), 0.2 + S.wallTop - 0.06, S.frontZ - 0.065);
+    ring.position.set(-S.baseW * 0.4 + 0.17 + i * ((S.baseW * 0.8 - 0.34) / 3), 0.22 + S.wallTop - 0.07, S.frontZ - 0.07);
     station.add(ring);
   }
-  box(S.baseW * 0.92, 0.04, 0.17, steelMat, 0, 0.2 + S.wallTop + 0.01, S.frontZ);
+  box(S.baseW * 0.92, 0.045, 0.18, steelMat, 0, 0.22 + S.wallTop + 0.01, S.frontZ);
 
-  // foot stocks on the wall top
   for (const s of [-1, 1]) {
     const fx = s * S.hipX;
-    box(0.11, 0.2, 0.14, steelMat, fx, S.footY + 0.1, S.footZ);
-    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.019, 10, 20, Math.PI), steelMat);
-    yoke.position.set(fx, S.footY + 0.13, S.footZ);
+    box(0.12, 0.22, 0.15, steelMat, fx, S.footY + 0.11, S.footZ);
+    const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.02, 10, 20, Math.PI), steelMat);
+    yoke.position.set(fx, S.footY + 0.14, S.footZ);
     station.add(yoke);
-    box(0.17, 0.024, 0.02, rubberMat, fx, S.footY + 0.15, S.footZ + 0.01);
+    box(0.19, 0.026, 0.022, rubberMat, fx, S.footY + 0.16, S.footZ + 0.012);
+    // strap with buckle
+    box(0.05, 0.012, 0.2, strapMat, fx, S.footY + 0.19, S.footZ - 0.04);
+    box(0.03, 0.02, 0.03, steelMat, fx, S.footY + 0.2, S.footZ + 0.05);
   }
 
-  // overhead bow
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.03, 12, 44, Math.PI), steelMat);
-  bow.position.set(0, S.topY - 0.66, -0.3);
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.032, 12, 44, Math.PI), steelMat);
+  bow.position.set(0, S.topY - 0.7, -0.32);
   bow.castShadow = true;
   station.add(bow);
   for (const s of [-1, 1]) {
-    cyl(0.028, 0.34, steelMat, s * 0.66, S.topY - 0.83, -0.3);
-    cyl(0.04, 0.06, ledMat, s * 0.66, S.topY - 0.66, -0.3);
+    cyl(0.03, 0.36, steelMat, s * 0.7, S.topY - 0.88, -0.32);
+    cyl(0.042, 0.06, ledMat, s * 0.7, S.topY - 0.7, -0.32);
   }
 
-  // shelf behind
-  box(0.9, 0.05, 0.28, darkMat, 0, 1.28, -0.95);
-  box(0.15, 0.22, 0.15, padMat, -0.28, 1.42, -0.95);
-  cyl(0.065, 0.2, steelMat, 0.26, 1.4, -0.95);
+  box(0.94, 0.05, 0.3, darkMat, 0, 1.32, -0.98);
+  box(0.16, 0.24, 0.16, padMat, -0.3, 1.47, -0.98);
+  cyl(0.07, 0.22, steelMat, 0.27, 1.45, -0.98);
+  box(0.3, 0.03, 0.2, steelMat, 0.27, 1.58, -0.98);
 
   S.vents = [
-    new THREE.Vector3(-S.towerX + 0.05, 0.95, 0.06),
-    new THREE.Vector3( S.towerX - 0.05, 0.95, 0.06),
-    new THREE.Vector3(0, S.footY + 0.2, S.footZ - 0.08)
+    new THREE.Vector3(-S.towerX + 0.06, 1.0, 0.06),
+    new THREE.Vector3( S.towerX - 0.06, 1.0, 0.06),
+    new THREE.Vector3(0, S.footY + 0.24, S.footZ - 0.1),
+    new THREE.Vector3(0, S.seatY + 0.1, -0.5)
   ];
 }
 
-/* ---------------------------------------------------------------- organs */
+/* ================================================================ tentacles */
 const tentacles = [];
 const organGroup = new THREE.Group();
 station.add(organGroup);
 const organMat = new THREE.MeshStandardMaterial({ color: 0x7a5478, roughness: 0.4, metalness: 0.15, envMapIntensity: 0.8 });
 
 function buildOrgans() {
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    const baseP = new THREE.Vector3(Math.cos(a) * 0.5, 0.24, -0.42 + Math.sin(a) * 0.22);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const baseP = new THREE.Vector3(Math.cos(a) * 0.54, 0.26, -0.46 + Math.sin(a) * 0.24);
     const pts = [];
-    for (let k = 0; k <= 7; k++) {
-      const f = k / 7;
+    for (let k = 0; k <= 8; k++) {
+      const f = k / 8;
       pts.push(new THREE.Vector3(
-        baseP.x * (1 - f * 0.55) + Math.cos(a + f * 1.6) * 0.14,
-        baseP.y + f * 0.85,
-        baseP.z + f * 0.62
+        baseP.x * (1 - f * 0.6) + Math.cos(a + f * 1.7) * 0.16,
+        baseP.y + f * 0.9,
+        baseP.z + f * 0.7
       ));
     }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.019, 8, false), organMat);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.02, 8, false), organMat);
     mesh.castShadow = true;
     organGroup.add(mesh);
     tentacles.push({ mesh, base: pts.map(p => p.clone()), phase: rnd(0, 6.28) });
   }
 }
 
-/* ---------------------------------------------------------------- socks */
+/* ================================================================ footwear */
 const sockRigs = [];
-const _fwd = new THREE.Vector3(0, -0.22, 1).normalize();
+const _fwd = new THREE.Vector3(0, -0.2, 1).normalize();
 
 function buildSocks() {
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.017, 10, 20), sockMat2);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.017, 10, 20), sockMat2);
     cuff.rotation.x = Math.PI / 2;
     g.add(cuff);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.15, 16), sockMat);
-    body.position.y = -0.075;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.043, 0.16, 16), sockMat);
+    body.position.y = -0.08;
     body.castShadow = true;
     g.add(body);
     world.add(g);
-    sockRigs.push({ side, group: g, cuff, body, roll: 0, grabbed: false, done: false, anchor: new THREE.Vector3(), toe: new THREE.Vector3() });
+
+    const sh = new THREE.Group();
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.24), shoeMat2);
+    sole.position.z = 0.06; sole.castShadow = true;
+    sh.add(sole);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.075, 0.19), shoeMat);
+    upper.position.set(0, 0.05, 0.04); upper.castShadow = true;
+    sh.add(upper);
+    world.add(sh);
+
+    sockRigs.push({
+      side, group: g, cuff, body, roll: 0, done: false,
+      shoe: sh, shoeDone: false,
+      anchor: new THREE.Vector3(), toe: new THREE.Vector3()
+    });
   }
 }
 
@@ -428,59 +526,65 @@ function updateSocks() {
   for (const sr of sockRigs) {
     const bone = findBone(state.rig, 'foot', sr.side < 0 ? 'L' : 'R')
               || findBone(state.rig, 'ankle', sr.side < 0 ? 'L' : 'R');
-    if (!bone || sr.done || !state.socksOn) {
-      sr.group.visible = false;
-      if (bone && !sr.done) { bone.getWorldPosition(sr.anchor); sr.toe.copy(sr.anchor).addScaledVector(_fwd, 0.15); }
-      continue;
-    }
-    sr.group.visible = true;
+    if (!bone) { sr.group.visible = false; sr.shoe.visible = false; continue; }
+
     bone.getWorldPosition(sr.anchor);
-    const len = 0.15 * (1 - sr.roll);
-    sr.group.position.copy(sr.anchor).addScaledVector(_fwd, 0.015);
-    sr.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), _fwd);
-    sr.body.scale.set(1 + sr.roll * 0.85, Math.max(0.12, len / 0.15), 1 + sr.roll * 0.85);
-    sr.body.position.y = -len / 2 - 0.004;
-    sr.cuff.scale.setScalar(1 + sr.roll * 0.55);
-    sr.toe.copy(sr.anchor).addScaledVector(_fwd, 0.015 + len);
+    const len = 0.16 * (1 - sr.roll);
+    sr.toe.copy(sr.anchor).addScaledVector(_fwd, 0.02 + len);
+
+    sr.group.visible = state.socksOn && !sr.done;
+    if (sr.group.visible) {
+      sr.group.position.copy(sr.anchor).addScaledVector(_fwd, 0.02);
+      sr.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), _fwd);
+      sr.body.scale.set(1 + sr.roll * 0.9, Math.max(0.1, len / 0.16), 1 + sr.roll * 0.9);
+      sr.body.position.y = -len / 2 - 0.005;
+      sr.cuff.scale.setScalar(1 + sr.roll * 0.6);
+    }
+
+    sr.shoe.visible = state.shoesOn && !sr.shoeDone;
+    if (sr.shoe.visible) {
+      sr.shoe.position.copy(sr.anchor).addScaledVector(_fwd, 0.06);
+      sr.shoe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), _fwd);
+    }
   }
 }
 
-/* ---------------------------------------------------------------- sock arms */
+/* ================================================================ sock arms */
 const arms = [];
 
 function buildSockArms() {
   for (const side of [-1, 1]) {
     const root = new THREE.Group();
-    root.position.set(side * (S.towerX - 0.15), 0.9, 0.02);
+    root.position.set(side * (S.towerX - 0.16), 0.94, 0.02);
     world.add(root);
 
     const seg1 = new THREE.Mesh(GEO.cyl, steelMat);
     const seg2 = new THREE.Mesh(GEO.cyl, darkMat);
-    for (const m of [seg1, seg2]) { m.scale.set(0.024, 1, 0.024); m.castShadow = true; world.add(m); }
+    for (const m of [seg1, seg2]) { m.scale.set(0.025, 1, 0.025); m.castShadow = true; world.add(m); }
 
     const jawA = new THREE.Mesh(GEO.box, rubberMat);
     const jawB = new THREE.Mesh(GEO.box, rubberMat);
-    jawA.scale.set(0.05, 0.012, 0.018);
-    jawB.scale.set(0.05, 0.012, 0.018);
+    jawA.scale.set(0.052, 0.013, 0.019);
+    jawB.scale.set(0.052, 0.013, 0.019);
     jawA.castShadow = jawB.castShadow = true;
     world.add(jawA, jawB);
 
     arms.push({
       side, root, seg1, seg2, jawA, jawB,
-      L1: 0.34, L2: 0.3, state: 'idle', wait: rnd(0.8, 2.2),
-      tip: new THREE.Vector3(), jaw: 0, target: new THREE.Vector3(side * (S.towerX - 0.15), 0.9, 0.02)
+      L1: 0.36, L2: 0.32, state: 'idle', wait: rnd(0.8, 2.2),
+      tip: new THREE.Vector3(), jaw: 0, target: new THREE.Vector3()
     });
   }
 }
 
 const _up = new THREE.Vector3(0, 1, 0);
-const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _v1 = new THREE.Vector3();
 
 function placeSeg(mesh, a, b) {
   _v1.subVectors(b, a);
   const len = Math.max(0.001, _v1.length());
   mesh.position.copy(a).addScaledVector(_v1, 0.5);
-  mesh.scale.set(0.024, len, 0.024);
+  mesh.scale.set(0.025, len, 0.025);
   mesh.quaternion.setFromUnitVectors(_up, _v1.normalize());
 }
 
@@ -504,8 +608,8 @@ function solveArm(arm, target) {
 
   const jawDir = new THREE.Vector3().subVectors(end, elbow).normalize();
   const sideAxis = new THREE.Vector3().crossVectors(jawDir, _up).normalize();
-  arm.jawA.position.copy(end).addScaledVector(sideAxis, 0.018 * arm.jaw);
-  arm.jawB.position.copy(end).addScaledVector(sideAxis, -0.018 * arm.jaw);
+  arm.jawA.position.copy(end).addScaledVector(sideAxis, 0.019 * arm.jaw);
+  arm.jawB.position.copy(end).addScaledVector(sideAxis, -0.019 * arm.jaw);
   arm.jawA.quaternion.setFromUnitVectors(_up, jawDir);
   arm.jawB.quaternion.copy(arm.jawA.quaternion);
   arm.tip.copy(end);
@@ -514,9 +618,10 @@ function solveArm(arm, target) {
 function updateSockArms(dt) {
   for (const arm of arms) {
     const sr = sockRigs.find(s => s.side === arm.side);
-    const home = new THREE.Vector3(arm.side * (S.towerX - 0.15), 0.9, 0.02);
+    const home = new THREE.Vector3(arm.side * (S.towerX - 0.16), 0.94, 0.02);
+    const target = sr && !sr.shoeDone ? (sr.shoe.position.clone().addScaledVector(_fwd, 0.1)) : (sr ? sr.toe.clone() : home);
 
-    if (!sr || sr.done || !state.socksOn) {
+    if (!sr || (sr.done && sr.shoeDone) || (!state.socksOn && !state.shoesOn)) {
       arm.jaw = lerp(arm.jaw, 0, dt * 6);
       solveArm(arm, home);
       continue;
@@ -530,36 +635,51 @@ function updateSockArms(dt) {
         if (arm.wait <= 0 && state.running) arm.state = 'reach';
         break;
 
-      case 'reach': {
-        const tgt = sr.toe.clone();
-        arm.target.lerp(tgt, 1 - Math.pow(0.0001, dt));
+      case 'reach':
+        arm.target.lerp(target, 1 - Math.pow(0.0002, dt));
         solveArm(arm, arm.target);
         arm.jaw = lerp(arm.jaw, 0.15, dt * 5);
-        if (arm.tip.distanceTo(tgt) < 0.035) { arm.state = 'grip'; arm.wait = 0.25; }
+        if (arm.tip.distanceTo(target) < 0.05) { arm.state = 'grip'; arm.wait = 0.24; }
         break;
-      }
 
       case 'grip':
-        solveArm(arm, sr.toe);
+        solveArm(arm, target);
         arm.jaw = lerp(arm.jaw, 1, dt * 9);
         arm.wait -= dt;
-        if (arm.wait <= 0) { arm.state = 'pull'; sr.grabbed = true; }
+        if (arm.wait <= 0) arm.state = 'pull';
         break;
 
       case 'pull': {
-        sr.roll = clamp(sr.roll + dt * 0.5 * state.speed, 0, 1);
-        const back = sr.anchor.clone()
-          .addScaledVector(_fwd, 0.015 + 0.15 * (1 - sr.roll))
-          .add(new THREE.Vector3(arm.side * 0.04, 0.1, -0.14 * sr.roll));
-        solveArm(arm, back);
-        if (sr.roll >= 1) {
-          sr.done = true;
-          state.sockLeft = Math.max(0, state.sockLeft - 1);
-          $('#sockTxt').textContent = state.sockLeft + '/2';
+        if (!sr.shoeDone && state.shoesOn) {
+          sr.shoe.position.addScaledVector(_fwd, -dt * 0.5 * state.speed);
+          sr.shoe.position.y += dt * 0.06;
+          solveArm(arm, sr.shoe.position.clone());
+          if (sr.shoe.position.distanceTo(sr.anchor) > 0.3) {
+            sr.shoeDone = true;
+            state.shoeLeft = Math.max(0, state.shoeLeft - 1);
+            $('#shoeTxt').textContent = state.shoeLeft + '/2';
+            if (state.shoeLeft === 0) toast(tr('shoesDone'));
+            spawnSteam(sr.anchor.clone(), 16);
+            fireReact('shoe');
+            arm.state = 'retract'; arm.wait = 0.15;
+          }
+        } else if (!sr.done && state.socksOn) {
+          sr.roll = clamp(sr.roll + dt * 0.5 * state.speed, 0, 1);
+          const back = sr.anchor.clone()
+            .addScaledVector(_fwd, 0.02 + 0.16 * (1 - sr.roll))
+            .add(new THREE.Vector3(arm.side * 0.05, 0.11, -0.15 * sr.roll));
+          solveArm(arm, back);
+          if (sr.roll >= 1) {
+            sr.done = true;
+            state.sockLeft = Math.max(0, state.sockLeft - 1);
+            $('#sockTxt').textContent = state.sockLeft + '/2';
+            if (state.sockLeft === 0) toast(tr('socksDone'));
+            spawnSteam(sr.anchor.clone(), 26);
+            fireReact('sock');
+            arm.state = 'retract'; arm.wait = 0.2;
+          }
+        } else {
           arm.state = 'retract'; arm.wait = 0.2;
-          if (state.sockLeft === 0) toast(tr('socksDone'));
-          spawnSteam(sr.anchor.clone(), 24);
-          fireReact('sock');
         }
         break;
       }
@@ -567,7 +687,7 @@ function updateSockArms(dt) {
       case 'retract':
         arm.jaw = lerp(arm.jaw, 0.85, dt * 8);
         arm.wait -= dt;
-        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.15, 0.1)));
+        solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.16, 0.1)));
         if (arm.wait <= 0) { arm.state = 'release'; arm.wait = 0.3; }
         break;
 
@@ -575,14 +695,14 @@ function updateSockArms(dt) {
         arm.jaw = lerp(arm.jaw, 0, dt * 6);
         arm.wait -= dt;
         solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.09, 0.07)));
-        if (arm.wait <= 0) { arm.state = 'idle'; arm.wait = rnd(1.4, 2.6); }
+        if (arm.wait <= 0) { arm.state = 'idle'; arm.wait = rnd(1.2, 2.4); }
         break;
     }
   }
 }
 
-/* ---------------------------------------------------------------- steam */
-const STEAM_MAX = 260;
+/* ================================================================ steam */
+const STEAM_MAX = 300;
 const steamPos = new Float32Array(STEAM_MAX * 3);
 const steamLife = new Float32Array(STEAM_MAX);
 const steamVel = [];
@@ -595,7 +715,7 @@ steamGeo.setAttribute('aLife', new THREE.BufferAttribute(steamLife, 1));
 
 const steamMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  uniforms: { uSize: { value: 26 } },
+  uniforms: { uSize: { value: 28 } },
   vertexShader: `
     attribute float aLife;
     varying float vLife;
@@ -603,7 +723,7 @@ const steamMat = new THREE.ShaderMaterial({
     void main() {
       vLife = aLife;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = uSize * (0.4 + (1.0 - aLife) * 0.9) / max(0.001, -mv.z);
+      gl_PointSize = uSize * (0.35 + (1.0 - aLife) * 1.0) / max(0.001, -mv.z);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
@@ -611,8 +731,8 @@ const steamMat = new THREE.ShaderMaterial({
     void main() {
       vec2 d = gl_PointCoord - 0.5;
       if (length(d) > 0.5) discard;
-      float a = smoothstep(0.5, 0.0, length(d)) * vLife * 0.42;
-      gl_FragColor = vec4(0.86, 0.9, 1.0, a);
+      float a = smoothstep(0.5, 0.0, length(d)) * vLife * 0.4;
+      gl_FragColor = vec4(0.87, 0.91, 1.0, a);
     }`
 });
 const steam = new THREE.Points(steamGeo, steamMat);
@@ -627,7 +747,7 @@ function spawnSteam(at, n = 12) {
     steamPos[k * 3]     = at.x + rnd(-0.06, 0.06);
     steamPos[k * 3 + 1] = at.y + rnd(-0.04, 0.04);
     steamPos[k * 3 + 2] = at.z + rnd(-0.06, 0.06);
-    steamVel[k].set(rnd(-0.1, 0.1), rnd(0.2, 0.5), rnd(-0.1, 0.1));
+    steamVel[k].set(rnd(-0.1, 0.1), rnd(0.2, 0.55), rnd(-0.1, 0.1));
     steamLife[k] = 1; steamAge[k] = 0;
   }
 }
@@ -636,7 +756,7 @@ let ventTimer = 0;
 function updateSteam(dt) {
   ventTimer -= dt;
   if (ventTimer <= 0 && state.running && S.vents.length) {
-    ventTimer = rnd(0.35, 0.9);
+    ventTimer = rnd(0.3, 0.8);
     spawnSteam(S.vents[Math.floor(Math.random() * S.vents.length)], 4);
   }
   for (let i = 0; i < STEAM_MAX; i++) {
@@ -645,22 +765,62 @@ function updateSteam(dt) {
     steamPos[i * 3]     += steamVel[i].x * dt;
     steamPos[i * 3 + 1] += steamVel[i].y * dt;
     steamPos[i * 3 + 2] += steamVel[i].z * dt;
-    steamVel[i].y += dt * 0.14;
+    steamVel[i].y += dt * 0.15;
     steamVel[i].multiplyScalar(1 - dt * 0.7);
-    steamLife[i] = clamp(1 - steamAge[i] / 2.4, 0, 1);
+    steamLife[i] = clamp(1 - steamAge[i] / 2.5, 0, 1);
   }
   steamGeo.attributes.position.needsUpdate = true;
   steamGeo.attributes.aLife.needsUpdate = true;
 }
 
-/* ---------------------------------------------------------------- bones */
+/* ================================================================ sparks */
+const SPARK_MAX = 90;
+const sparkPos = new Float32Array(SPARK_MAX * 3);
+const sparkLife = new Float32Array(SPARK_MAX);
+const sparkVel = [];
+let sparkHead = 0;
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+const sparkMat = new THREE.PointsMaterial({ color: 0x9fd4ff, size: 0.018, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+const sparks = new THREE.Points(sparkGeo, sparkMat);
+sparks.frustumCulled = false;
+world.add(sparks);
+for (let i = 0; i < SPARK_MAX; i++) sparkVel.push(new THREE.Vector3());
+
+function spawnSpark(at, n = 4) {
+  for (let i = 0; i < n; i++) {
+    const k = sparkHead = (sparkHead + 1) % SPARK_MAX;
+    sparkPos[k * 3] = at.x; sparkPos[k * 3 + 1] = at.y; sparkPos[k * 3 + 2] = at.z;
+    sparkVel[k].set(rnd(-0.7, 0.7), rnd(0.2, 1.0), rnd(-0.7, 0.7));
+    sparkLife[k] = 1;
+  }
+}
+function updateSparks(dt) {
+  for (let i = 0; i < SPARK_MAX; i++) {
+    if (sparkLife[i] <= 0) continue;
+    sparkLife[i] -= dt * 2.2;
+    sparkPos[i * 3]     += sparkVel[i].x * dt;
+    sparkPos[i * 3 + 1] += sparkVel[i].y * dt;
+    sparkPos[i * 3 + 2] += sparkVel[i].z * dt;
+    sparkVel[i].y -= dt * 1.6;
+  }
+  sparkGeo.attributes.position.needsUpdate = true;
+}
+
+/* ================================================================ bones */
 const BONE_KEYS = {
   thigh:  ['thigh', 'upleg', 'upperleg', 'femur'],
   calf:   ['calf', 'shin', 'lowleg', 'lowerleg'],
   ankle:  ['ankle', 'foot'],
+  toe:    ['toe', 'ball'],
   upperArm: ['upperarm', 'shoulder', 'clavicle'],
   foreArm: ['forearm', 'lowerarm', 'elbow'],
-  spine:  ['spine', 'chest', 'torso']
+  hand:   ['hand', 'wrist'],
+  spine:  ['spine', 'chest', 'torso'],
+  neck:   ['neck'],
+  head:   ['head'],
+  ear:    ['ear'],
+  tail:   ['tail']
 };
 
 function sideOf(name) {
@@ -741,20 +901,18 @@ function applyPose() {
   }
 }
 
-/* ---------------------------------------------------------------- figure */
+/* ================================================================ figure */
 const loader = new GLTFLoader();
 let loadTotal = 0, loadDone = 0;
 const figGroup = new THREE.Group();
 world.add(figGroup);
+const TARGET_H = 1.62;
 
 function updateLoadTxt() {
   $('#loadTxt').textContent = `${(loadDone / 1e6).toFixed(1)} / ${(loadTotal / 1e6).toFixed(1)} MB`;
 }
 
-const TARGET_H = 1.62;
-
 function placeFigure(obj, rig) {
-  // 1. normalize to target height
   const bb = new THREE.Box3().setFromObject(obj);
   const h = Math.max(0.2, bb.getSize(new THREE.Vector3()).y);
   obj.scale.multiplyScalar(TARGET_H / h);
@@ -765,13 +923,11 @@ function placeFigure(obj, rig) {
   if (rig) { capturePose(rig); applyPose(); }
   figGroup.updateMatrixWorld(true);
 
-  // 2. align: centre X, toes to the stocks, soles to the stock height
   const bb2 = new THREE.Box3().setFromObject(obj);
   obj.position.x -= (bb2.min.x + bb2.max.x) / 2;
   obj.position.z += S.footZ - bb2.max.z;
   obj.position.y += S.footY - bb2.min.y;
   figGroup.updateMatrixWorld(true);
-
   updateSocks();
 }
 
@@ -783,14 +939,14 @@ function buildProxy() {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), skin);
   head.position.y = 1.38; head.castShadow = true; g.add(head);
   for (const s of [-1, 1]) {
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.3, 6, 12), skin);
-    thigh.position.set(s * 0.12, 0.62, 0.22); thigh.rotation.x = -1.4; thigh.castShadow = true; g.add(thigh);
-    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), skin);
-    calf.position.set(s * 0.12, 0.44, 0.56); calf.rotation.x = 0.35; calf.castShadow = true; g.add(calf);
-    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.1, 6, 12), skin);
-    foot.position.set(s * 0.12, 0.31, 0.68); foot.rotation.x = 1.5; foot.castShadow = true; g.add(foot);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.28, 6, 12), skin);
-    arm.position.set(s * 0.26, 1.0, 0.04); arm.rotation.z = s * 0.32; arm.castShadow = true; g.add(arm);
+    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.3, 6, 12), skin);
+    th.position.set(s * 0.12, 0.62, 0.22); th.rotation.x = -1.4; th.castShadow = true; g.add(th);
+    const ca = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 12), skin);
+    ca.position.set(s * 0.12, 0.44, 0.56); ca.rotation.x = 0.35; ca.castShadow = true; g.add(ca);
+    const ft = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.1, 6, 12), skin);
+    ft.position.set(s * 0.12, 0.31, 0.68); ft.rotation.x = 1.5; ft.castShadow = true; g.add(ft);
+    const ar = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.28, 6, 12), skin);
+    ar.position.set(s * 0.26, 1.0, 0.04); ar.rotation.z = s * 0.32; ar.castShadow = true; g.add(ar);
   }
   return g;
 }
@@ -801,15 +957,10 @@ async function loadFigure(name) {
   state.rig = null;
   state.proxy = false;
 
-  // show a placeholder immediately so the seat is never empty
-  const placeholder = buildProxy();
-  placeholder.visible = false;
-  figGroup.add(placeholder);
-
   const gltf = await new Promise(res => {
     let done = false;
     const finish = v => { if (!done) { done = true; res(v); } };
-    const guard = setTimeout(() => finish(null), 7000);
+    const guard = setTimeout(() => finish(null), 9000);
     loader.load(name,
       g => { clearTimeout(guard); finish(g); },
       e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
@@ -826,11 +977,11 @@ async function loadFigure(name) {
       });
       let r0 = null;
       root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) r0 = o.skeleton.bones[0] || null; });
-      if (r0 && rigScore(r0) >= 8) {
+      if (r0 && rigScore(r0) >= 10) {
         root = skClone(root);
         root.traverse(o => { if (o.isSkinnedMesh && o.skeleton) rig = o.skeleton.bones[0] || null; });
       } else {
-        rig = r0;
+        rig = null;
       }
     } catch (e) { root = null; rig = null; }
   }
@@ -838,7 +989,6 @@ async function loadFigure(name) {
   figGroup.clear();
 
   if (root) {
-    state.proxy = false;
     try {
       placeFigure(root, rig);
       state.figure = root;
@@ -853,7 +1003,7 @@ async function loadFigure(name) {
   toast(tr('figErr'));
 }
 
-/* ---------------------------------------------------------------- tools */
+/* ================================================================ tools */
 const toolGroup = new THREE.Group();
 world.add(toolGroup);
 const toolParts = {};
@@ -877,8 +1027,7 @@ function buildTools() {
   for (let i = 0; i < 5; i++) {
     const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.05, 4, 8), toolMats.finger);
     f.position.set(-0.034 + i * 0.017, 0.03, 0.02);
-    f.rotation.x = -0.35;
-    f.castShadow = true;
+    f.rotation.x = -0.35; f.castShadow = true;
     hand.add(f); fingers.push(f);
   }
   toolParts.fingers = { obj: hand, fingers };
@@ -937,7 +1086,7 @@ function refreshTool() {
 function updateTools() {
   const o = toolParts[state.tool];
   if (!o) return;
-  const vib = state.tool === 'ebrush' ? 0.01 : 0.0025;
+  const vib = state.tool === 'ebrush' ? 0.012 : state.tool === 'feather' ? 0.005 : 0.0025;
   o.obj.position.copy(toolHit);
   o.obj.position.x += Math.sin(now() * 62) * vib;
   o.obj.position.y += 0.035 + Math.cos(now() * 74) * vib;
@@ -946,13 +1095,15 @@ function updateTools() {
   if (o.head) o.head.material.emissiveIntensity = 1.4 + Math.sin(now() * 12) * 0.9;
 }
 
-/* ---------------------------------------------------------------- reactions */
-const REACTIONS = ['giggle', 'gasp', 'twist', 'arch', 'shiver', 'kick', 'sock'];
+/* ================================================================ reactions */
+const REACTIONS = ['giggle', 'gasp', 'twist', 'arch', 'shiver', 'kick', 'squirm', 'squeal', 'curl', 'jolt', 'sock', 'shoe'];
 let reactT = 0, reactId = '';
 
 function fireReact(id) {
   reactId = id; reactT = 1;
   moan(id);
+  const z = ZONES[state.zone];
+  if (z && z.mult > 1.7 && Math.random() < 0.6) spawnSteam(toolHit.clone(), 5);
 }
 
 function softLayer(dt) {
@@ -962,52 +1113,111 @@ function softLayer(dt) {
   rotateWorld(findBone(rig, 'spine', ''), AX, idle * (1 + state.pleasure * 0.02));
 
   if (reactT <= 0) return;
-  reactT = Math.max(0, reactT - dt * 1.15);
+  reactT = Math.max(0, reactT - dt * 1.1);
   const e = Math.sin(reactT * Math.PI) * reactT;
-  const amp = e * (0.05 + state.pleasure * 0.0015);
+  const amp = e * (0.05 + state.pleasure * 0.0018);
+
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? 1 : -1;
     const th = findBone(rig, 'thigh', side);
     const ca = findBone(rig, 'calf', side);
+    const ft = findBone(rig, 'ankle', side);
     const ua = findBone(rig, 'upperArm', side);
-    if (reactId === 'kick') rotateWorld(th, AX, -amp * 3);
-    if (reactId === 'twist') rotateWorld(th, AZ, s * amp * 1.4);
+    const fa = findBone(rig, 'foreArm', side);
+    const nk = findBone(rig, 'neck', '');
+
+    if (reactId === 'kick') { rotateWorld(th, AX, -amp * 3); rotateWorld(ca, AX, amp * 2); }
+    if (reactId === 'curl') { rotateWorld(ft, AX, amp * 3.4); rotateWorld(ca, AX, amp * 1.6); }
+    if (reactId === 'twist') { rotateWorld(th, AZ, s * amp * 1.4); rotateWorld(nk, AZ, amp); }
+    if (reactId === 'squirm') { rotateWorld(th, AZ, s * amp * 1.8); rotateWorld(nk, AZ, -amp * 1.4); }
     if (reactId === 'shiver') { rotateWorld(ca, AX, Math.sin(now() * 34) * amp); rotateWorld(ua, AZ, s * Math.sin(now() * 30) * amp); }
-    if (reactId === 'arch') rotateWorld(ua, AZ, -s * amp * 1.6);
-    if (reactId === 'gasp' || reactId === 'giggle') rotateWorld(ua, AX, amp * 1.2);
-    if (reactId === 'sock') rotateWorld(ca, AX, amp * 1.8);
+    if (reactId === 'arch') { rotateWorld(ua, AZ, -s * amp * 1.8); rotateWorld(nk, AX, -amp * 1.6); }
+    if (reactId === 'jolt') { rotateWorld(ft, AX, amp * 4); rotateWorld(th, AX, -amp * 1.6); rotateWorld(nk, AX, -amp * 2); }
+    if (reactId === 'gasp' || reactId === 'giggle') { rotateWorld(ua, AX, amp * 1.3); rotateWorld(fa, AX, -amp * 1.1); }
+    if (reactId === 'squeal') { rotateWorld(ua, AZ, -s * amp * 2.2); rotateWorld(fa, AX, -amp * 2); rotateWorld(nk, AX, -amp * 2.2); }
+    if (reactId === 'sock' || reactId === 'shoe') rotateWorld(ca, AX, amp * 1.9);
   }
 }
 
-/* ---------------------------------------------------------------- audio */
+/* ================================================================ audio */
 let ac = null, master = null;
 function audio() {
   if (ac) return ac;
   ac = new (window.AudioContext || window.webkitAudioContext)();
   master = ac.createGain();
-  master.gain.value = 0.16;
+  master.gain.value = state.sound ? 0.16 : 0;
   master.connect(ac.destination);
   return ac;
 }
 
 function moan(style) {
+  if (!state.sound) return;
   const c = audio();
   const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
   f.type = 'bandpass'; f.Q.value = 3.2;
-  o.type = style === 'gasp' ? 'sawtooth' : 'sine';
+  const shrill = style === 'squeal' || style === 'jolt';
+  o.type = style === 'gasp' || shrill ? 'sawtooth' : 'sine';
   const t0 = c.currentTime;
-  const base = style === 'gasp' ? 380 : style === 'giggle' ? 620 : 300;
+  const base = shrill ? 720 : style === 'gasp' ? 380 : style === 'giggle' ? 620 : 300;
   o.frequency.setValueAtTime(base, t0);
-  o.frequency.exponentialRampToValueAtTime(base * (style === 'giggle' ? 1.5 : 0.72), t0 + 0.42);
+  o.frequency.exponentialRampToValueAtTime(base * (style === 'giggle' || shrill ? 1.6 : 0.7), t0 + 0.42);
   f.frequency.setValueAtTime(base * 2.2, t0);
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.05);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + (shrill ? 0.32 : 0.5));
   o.connect(f); f.connect(g); g.connect(master);
-  o.start(t0); o.stop(t0 + 0.55);
+  o.start(t0); o.stop(t0 + 0.6);
 }
 
-/* ---------------------------------------------------------------- interaction */
+/* ================================================================ zones */
+const _hitP = new THREE.Vector3();
+
+function zoneAtPoint(p) {
+  const rig = state.rig;
+  if (rig) {
+    let best = null, bd = 1e9;
+    rig.traverse(o => {
+      if (!o.isBone) return;
+      o.getWorldPosition(_v1);
+      const d = _v1.distanceTo(p);
+      if (d < bd) { bd = d; best = o; }
+    });
+    if (best && bd < 0.16) {
+      const n = best.name.toLowerCase();
+      if (/toe/.test(n)) return 'toe';
+      if (/foot|ankle/.test(n)) {
+        best.getWorldPosition(_v1);
+        return p.y < _v1.y - 0.01 ? 'sole' : 'foot';
+      }
+      if (/calf|shin/.test(n)) return 'calf';
+      if (/knee/.test(n)) return 'knee';
+      if (/thigh|upleg/.test(n)) return 'thigh';
+      if (/ear/.test(n)) return 'ear';
+      if (/head/.test(n)) return 'neck';
+      if (/neck/.test(n)) return 'neck';
+      if (/hand|forearm/.test(n)) return 'arm';
+      if (/upperarm|shoulder|clavicle/.test(n)) return 'armpit';
+      if (/tail/.test(n)) return 'tail';
+      if (/spine|chest|torso/.test(n)) return p.y > S.seatY + 0.15 ? 'side' : 'belly';
+    }
+  }
+  const bb = new THREE.Box3().setFromObject(figGroup);
+  const rel = (p.y - bb.min.y) / Math.max(0.1, bb.max.y - bb.min.y);
+  if (rel < 0.18) return 'sole';
+  if (rel < 0.32) return 'calf';
+  if (rel < 0.45) return 'thigh';
+  if (rel < 0.65) return 'belly';
+  if (rel < 0.82) return 'arm';
+  return 'neck';
+}
+
+function setZone(z) {
+  if (!ZONES[z] || z === state.zone) return;
+  state.zone = z;
+  $('#zoneTag').textContent = ZONES[z].label;
+}
+
+/* ================================================================ interaction */
 const _plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.15);
 const _hit = new THREE.Vector3();
 
@@ -1016,18 +1226,50 @@ function onPointer(e) {
   ptr.x = (e.clientX / innerWidth) * 2 - 1;
   ptr.y = -(e.clientY / innerHeight) * 2 + 1;
   ray.setFromCamera(ptr, camera);
-  if (ray.ray.intersectPlane(_plane, _hit)) {
-    toolHit.copy(_hit);
-    state.pleasure = clamp(state.pleasure + 1.1 * state.speed, 0, 100);
-    $('#pleBar').style.width = state.pleasure + '%';
-    if (Math.random() < 0.09) fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)]);
-    if (Math.random() < 0.28) spawnSteam(_hit.clone(), 3);
+
+  let hit = null;
+  if (state.figure) {
+    const hits = ray.intersectObject(figGroup, true);
+    if (hits.length) hit = hits[0].point;
   }
+  if (!hit && ray.ray.intersectPlane(_plane, _hit)) hit = _hit;
+
+  if (!hit) return;
+  toolHit.copy(hit);
+  const z = zoneAtPoint(hit);
+  setZone(z);
+
+  const mult = (ZONES[z] ? ZONES[z].mult : 1) * (TOOL_MULT[state.tool] || 1);
+  const gain = 1.0 * mult * state.speed * (state.overstim > 0 ? 1.6 : 1);
+  state.pleasure = clamp(state.pleasure + gain, 0, 100);
+  state.stamina = clamp(state.stamina - 0.004 * mult, 0, 1);
+
+  if (state.tool === 'ebrush' && Math.random() < 0.5) spawnSpark(hit, 3);
+  if (Math.random() < 0.12 * mult) fireReact(pick(ZONES[z] ? ZONES[z].react : ['giggle']));
+  if (Math.random() < 0.25) spawnSteam(hit.clone(), 2);
 }
 renderer.domElement.addEventListener('pointermove', onPointer);
 renderer.domElement.addEventListener('pointerdown', e => { audio(); onPointer(e); });
 
-/* ---------------------------------------------------------------- loop */
+/* ================================================================ camera presets */
+const CAMS = {
+  front: { p: [0, 1.15, 2.6], t: [0, 0.9, 0.2] },
+  side:  { p: [2.4, 1.15, 1.1], t: [0, 0.85, 0.15] },
+  feet:  { p: [0.5, 0.7, 1.4], t: [0, 0.4, 0.55] },
+  free:  null
+};
+let camLerp = null;
+
+function setCam(name) {
+  const c = CAMS[name];
+  if (!c) { camLerp = null; return; }
+  camLerp = {
+    p0: camera.position.clone(), t0: controls.target.clone(),
+    p1: new THREE.Vector3(...c.p), t1: new THREE.Vector3(...c.t), k: 0
+  };
+}
+
+/* ================================================================ loop */
 const clock = new THREE.Clock();
 
 function animate() {
@@ -1035,12 +1277,34 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const tt = now();
 
+  if (camLerp) {
+    camLerp.k = Math.min(1, camLerp.k + dt * 2.6);
+    const e = 1 - Math.pow(1 - camLerp.k, 3);
+    camera.position.lerpVectors(camLerp.p0, camLerp.p1, e);
+    controls.target.lerpVectors(camLerp.t0, camLerp.t1, e);
+    if (camLerp.k >= 1) camLerp = null;
+  }
   controls.update();
 
   if (state.running) {
-    state.pleasure = Math.max(0, state.pleasure - dt * 3.4);
-    state.stamina = clamp(1 - state.pleasure / 140, 0.15, 1);
+    if (state.overstim > 0) {
+      state.overstim = Math.max(0, state.overstim - dt);
+      state.pleasure = Math.max(0, state.pleasure - dt * 1.2);
+      if (state.overstim === 0) toast(tr('calm'));
+    } else {
+      state.pleasure = Math.max(0, state.pleasure - dt * 3.2);
+      if (state.pleasure >= 100) {
+        state.overstim = 3.2;
+        toast(tr('overstim'));
+        fireReact('squeal');
+        spawnSteam(toolHit.clone(), 30);
+      }
+    }
+    if (state.stamina <= 0.02) state.overstim = Math.max(state.overstim, 1.6);
+    state.stamina = clamp(state.stamina + dt * 0.06, 0, 1);
+
     $('#pleBar').style.width = state.pleasure + '%';
+    $('#staBar').style.width = (state.stamina * 100) + '%';
     $('#stamTxt').textContent = Math.round(state.stamina * 100);
 
     for (const tn of tentacles) {
@@ -1050,7 +1314,14 @@ function animate() {
         Math.sin(tt * 0.9 + tn.phase + i * 0.5) * 0.028 * i
       )));
       tn.mesh.geometry.dispose();
-      tn.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.019, 8, false);
+      tn.mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.02, 8, false);
+    }
+
+    if (state.auto) {
+      const a = tt * 0.7;
+      toolHit.set(Math.sin(a) * 0.2, 0.55 + Math.sin(a * 1.7) * 0.35, 0.3 + Math.cos(a) * 0.1);
+      state.pleasure = clamp(state.pleasure + dt * 14, 0, 100);
+      if (Math.random() < 0.05) fireReact(pick(['giggle', 'gasp', 'shiver', 'squirm']));
     }
   }
 
@@ -1058,6 +1329,7 @@ function animate() {
   updateSocks();
   updateSockArms(dt);
   updateSteam(dt);
+  updateSparks(dt);
   updateTools();
 
   if ($('#dbg').classList.contains('on')) {
@@ -1065,15 +1337,17 @@ function animate() {
     const sz = b.getSize(new THREE.Vector3());
     $('#dbg').textContent =
       `fig=${state.figName}\nproxy=${state.proxy}\nrig=${!!state.rig}\n` +
-      `figSize=${sz.x.toFixed(2)} x ${sz.y.toFixed(2)} x ${sz.z.toFixed(2)}\n` +
-      `figPos=${figGroup.position.toArray().map(v => v.toFixed(2)).join(',')}\n` +
-      `socks=${state.sockLeft}\npleasure=${state.pleasure.toFixed(1)}`;
+      `bones=${state.rig ? state.rig.bones.length : 0}\n` +
+      `size=${sz.x.toFixed(2)} x ${sz.y.toFixed(2)} x ${sz.z.toFixed(2)}\n` +
+      `zone=${state.zone}  tool=${state.tool}\n` +
+      `ple=${state.pleasure.toFixed(0)} sta=${state.stamina.toFixed(2)} over=${state.overstim.toFixed(1)}\n` +
+      `socks=${state.sockLeft} shoes=${state.shoeLeft}`;
   }
 
   renderer.render(scene, camera);
 }
 
-/* ---------------------------------------------------------------- UI */
+/* ================================================================ UI */
 function start() {
   if (state.running) return;
   state.running = true;
@@ -1081,38 +1355,34 @@ function start() {
   toast(tr('started'));
   audio();
 }
-
 function stop() {
   state.running = false;
   toast(tr('stopped'));
 }
 
-const CANDIDATES = [
-  'komano.glb', 'bonnie.glb', 'xbot.glb', 'chibi.glb', 'girl.glb', 'manato.glb',
-  'komano2.glb', 'male.glb', 'female.glb', 'ayaka.glb', 'hu_tao.glb', 'raiden.glb',
-  'nahida.glb', 'klee.glb', 'ganyu.glb', 'keqing.glb', 'mona.glb'
-];
-
-async function fillFigs() {
+function buildFigList() {
   const lists = [$('#figList'), $('#figList2')];
-  lists.forEach(l => l.innerHTML = '');
-  const ok = [];
-  await Promise.all(CANDIDATES.map(async n => {
-    try { const r = await fetch(n, { method: 'HEAD' }); if (r.ok) ok.push(n); } catch (_) {}
-  }));
-  ok.sort();
   for (const l of lists) {
-    for (const n of ['__proxy__', ...ok]) {
+    l.innerHTML = '';
+    let lastGroup = '';
+    for (const f of FIGURES) {
+      if (f.g !== lastGroup) {
+        lastGroup = f.g;
+        const h = document.createElement('div');
+        h.className = 'grp';
+        h.textContent = f.g;
+        h.style.gridColumn = '1 / -1';
+        l.appendChild(h);
+      }
       const b = document.createElement('button');
-      b.textContent = n === '__proxy__' ? tr('proxy') : n.replace('.glb', '');
-      if (n === state.figName) b.classList.add('sel');
+      b.textContent = f.n;
+      if (f.f === state.figName) b.classList.add('sel');
       b.onclick = () => {
-        state.figName = n === '__proxy__' ? '' : n;
-        localStorage.setItem('catcher_fig', state.figName);
+        state.figName = f.f;
+        localStorage.setItem('catcher_fig', f.f);
         $$('.figs button').forEach(x => x.classList.remove('sel'));
         b.classList.add('sel');
-        if (n === '__proxy__') { figGroup.clear(); const p = buildProxy(); placeFigure(p, null); state.figure = p; state.proxy = true; }
-        else loadFigure(n);
+        loadFigure(f.f);
       };
       l.appendChild(b);
     }
@@ -1127,8 +1397,16 @@ $('#btnSettings').onclick = () => { $('#settingsWin').style.display = 'grid'; };
 $('#btnClose').onclick = () => { $('#settingsWin').style.display = 'none'; };
 $('#btnMist').onclick = e => { state.mist = !state.mist; e.currentTarget.classList.toggle('on', state.mist); };
 $('#btnSocks').onclick = e => { state.socksOn = !state.socksOn; e.currentTarget.classList.toggle('on', state.socksOn); };
+$('#btnShoes').onclick = e => { state.shoesOn = !state.shoesOn; e.currentTarget.classList.toggle('on', state.shoesOn); };
+$('#btnAuto').onclick = e => { state.auto = !state.auto; e.currentTarget.classList.toggle('on', state.auto); };
+$('#btnSound').onclick = e => {
+  state.sound = !state.sound;
+  e.currentTarget.classList.toggle('on', state.sound);
+  if (master) master.gain.value = state.sound ? 0.16 : 0;
+};
 $('#btnSpeed').onclick = () => { state.speed = state.speed >= 2 ? 0.6 : state.speed + 0.7; toast('x' + state.speed.toFixed(1)); };
 $$('#toolbar .tool').forEach(el => el.onclick = () => { state.tool = el.dataset.tool; refreshTool(); });
+$$('#camBar button').forEach(el => el.onclick = () => setCam(el.dataset.cam));
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -1136,7 +1414,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-/* ---------------------------------------------------------------- init */
+/* ================================================================ init */
 async function init() {
   try {
     buildStation();
@@ -1145,12 +1423,9 @@ async function init() {
     buildSockArms();
     buildTools();
 
-    controls.target.set(0, 0.85, 0.12);
-    camera.position.set(1.35, 1.25, 2.35);
-    controls.update();
-
     applyLang();
-    await fillFigs();
+    buildFigList();
+    $('#zoneTag').textContent = ZONES.torso.label;
 
     await loadFigure(state.figName);
 
