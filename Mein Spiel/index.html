@@ -225,7 +225,7 @@ h2 > i { width: 28px; height: 10px; transform: skewX(-31deg); margin-left: auto;
 
 #dbg { display: none; position: fixed; left: 8px; bottom: 8px; z-index: 20; pointer-events: none;
   font: 11px/1.5 Consolas, monospace; color: #9dff6a; background: #000000b8; padding: 6px 9px;
-  white-space: pre; border-radius: 3px; }
+  white-space: pre; border-radius: 3px; max-height: 60vh; overflow: hidden; }
 body.dbg #dbg { display: block; }
 
 .clean #hud > :not(#tools), .clean #tools button:not(#focus):not(#feedToggle[aria-pressed="true"]) { display: none; }
@@ -358,27 +358,7 @@ body.dbg #dbg { display: block; }
     <button id="collapse" class="fold" title="Einstellungen schließen"><svg viewBox="0 0 24 24"><path d="m6 6 6 6 6-6M6 12l6 6 6-6"></path></svg></button>
     <section id="figs">
       <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.4"></circle><path d="M5 21v-2.6A4.4 4.4 0 0 1 9.4 14h5.2a4.4 4.4 0 0 1 4.4 4.4V21"></path></svg><span data-t="figure">Figur</span><i></i></h2>
-      <select id="figure">
-        <option value="komano">Komano</option>
-        <option value="diluc">Diluc</option>
-        <option value="fyrakk">Fyrakk</option>
-        <option value="gorou">Gorou</option>
-        <option value="iridikron">Iridikron</option>
-        <option value="itto">Itto</option>
-        <option value="kultiran">Kultiran</option>
-        <option value="orc">Orc</option>
-        <option value="seth">Seth Lowell</option>
-        <option value="sunspot">Sunspot</option>
-        <option value="troll">Troll</option>
-        <option value="wan">Wan</option>
-        <option value="wise">Wise</option>
-        <option value="xiao">Xiao</option>
-        <option value="xingqiu">Xingqiu</option>
-        <option value="zandalari">Zandalari</option>
-        <option value="eldritch">Eldritch Horror</option>
-        <option value="bonnie">Bonnie</option>
-        <option value="proxy">Ersatzfigur</option>
-      </select>
+      <select id="figure"></select>
       <p id="figHint" data-t="figHint">Wechsel räumt die alte Figur weg. Auswahl bleibt gespeichert.</p>
     </section>
     <section id="wardrobe">
@@ -424,6 +404,7 @@ body.dbg #dbg { display: block; }
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -431,7 +412,6 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const TORSO = 0.55;
 if (location.search.includes('debug')) document.body.classList.add('dbg');
 
-/* ---------- Sprache ---------- */
 const T = {
   de: { retry: 'Erneut versuchen', lowGfx: 'Niedrige Grafik', pleasure: 'Pleasure', urge: 'Urge',
     clean: 'Säubern', reset: 'Reset', resetHint: 'Nochmal drücken setzt Szene, Einstellungen und Zähler zurück. Sprache bleibt.',
@@ -445,6 +425,7 @@ const T = {
     electric: 'E-Bürste', odor: 'Fußgeruch-Strafe', collect: 'Sperma & Urin sammeln',
     clickAgainToPour: 'Erneut klicken zum Abfüllen', notPickedUp: 'Nicht aufgefangen',
     extractor: 'Extractor · Tempo', exposeFirst: 'Erst Schritt zeigen', startAll: 'Alle Geräte starten',
+    stopAll: 'Alle Geräte stoppen',
     figure: 'Figur', figHint: 'Wechsel räumt die alte Figur weg. Auswahl bleibt gespeichert.',
     footwear: 'Fußwerk', shoesOn: 'Schuhe an', whiteSocks: 'Weiße Socken', socksOff: 'Socken aus',
     rightSock: 'Rechter Socken', leftSock: 'Linker Socken', removeBoth: 'Beide Socken entfernen',
@@ -453,14 +434,12 @@ const T = {
     off: 'Aus', gradual: 'Langsam', heavy: 'Stark', lighting: 'Licht', studio: 'Studio', warm: 'Warm',
     cool: 'Cool', backdrop: 'Hintergrund', lightGray: 'Hell', dark: 'Dunkel', language: 'Sprache',
     gearOff: 'Aus', gearLow: 'Niedrig', gearMid: 'Mittel', gearHigh: 'Hoch',
-    cleanToast: 'Flecken entfernt', resetToast: 'Zurückgesetzt', ready: 'Bereit',
-    pouring: 'Abfüllen …', full: 'Behälter voll', pickUp: 'Aufgefangen',
-    stepSocksOn: 'Schuhe an · Riemen geschlossen', stepSocks: 'Socken an · Riemen geschlossen',
-    stepSockOff: 'Socken liegen auf dem Brett', heels: 'Fersen werden gelöst',
-    slide: 'Schuhe gleiten über die Zehen', flip: 'Schuhe gedreht · Riemen geöffnet',
-    toShelf: 'Schuhe auf das Brett', armsBack: 'Arme fahren zurück',
-    sockDown: 'Socken werden heruntergezogen', sockGone: 'Socken liegen auf dem Brett',
-    pantsOn: 'Hose an', pantsOff: 'Gerät sichtbar', shirtOn: 'Oberteil an', shirtOff: 'Bauch frei',
+    cleanToast: 'Flecken entfernt', resetToast: 'Zurückgesetzt',
+    pouring: 'Abfüllen …', full: 'Behälter voll',
+    shirtOff: 'Bauch frei', pantsOff: 'Gerät sichtbar',
+    heels: 'Fersen werden gelöst', slide: 'Schuhe gleiten über die Zehen',
+    flip: 'Schuhe gedreht · Riemen geöffnet', toShelf: 'Schuhe auf das Brett',
+    armsBack: 'Arme fahren zurück', sockDown: 'Socken werden heruntergezogen', sockGone: 'Socken liegen auf dem Brett',
     figMissing: 'Figur fehlt', hang: 'Laden hängt', failed: 'Aufbau fehlgeschlagen' },
   en: { retry: 'Retry', lowGfx: 'Low graphics', pleasure: 'Pleasure', urge: 'Urge',
     clean: 'Clean', reset: 'Reset', resetHint: 'Press again to reset the scene, settings and totals. Language stays the same.',
@@ -474,6 +453,7 @@ const T = {
     electric: 'Electric brush', odor: 'Foot odor punishment', collect: 'Collect semen & urine',
     clickAgainToPour: 'Click again to pour', notPickedUp: 'Not picked up',
     extractor: 'Extractor · Speed', exposeFirst: 'Expose crotch first', startAll: 'Start all devices above',
+    stopAll: 'Stop all devices above',
     figure: 'Figure', figHint: 'Switching clears the old figure. Choice is saved.',
     footwear: 'Footwear', shoesOn: 'Shoes on', whiteSocks: 'White socks', socksOff: 'Socks off',
     rightSock: 'Right sock', leftSock: 'Left sock', removeBoth: 'Remove both socks',
@@ -482,14 +462,12 @@ const T = {
     off: 'Off', gradual: 'Gradual', heavy: 'Heavy', lighting: 'Lighting', studio: 'Studio', warm: 'Warm',
     cool: 'Cool', backdrop: 'Backdrop', lightGray: 'Light gray', dark: 'Dark', language: 'Language',
     gearOff: 'Off', gearLow: 'Low', gearMid: 'Medium', gearHigh: 'High',
-    cleanToast: 'Stains cleared', resetToast: 'Reset', ready: 'Ready',
-    pouring: 'Pouring …', full: 'Container full', pickUp: 'Picked up',
-    stepSocksOn: 'Shoes on · straps fastened', stepSocks: 'Socks on · straps fastened',
-    stepSockOff: 'Socks are on the shelf', heels: 'Loosening the heels',
-    slide: 'Sliding shoes past the toes', flip: 'Turning the shoes · straps open',
-    toShelf: 'Placing shoes on the shelf', armsBack: 'Retracting arms',
-    sockDown: 'Pulling the socks down', sockGone: 'Socks are on the shelf',
-    pantsOn: 'Pants on', pantsOff: 'Device exposed', shirtOn: 'Shirt on', shirtOff: 'Belly free',
+    cleanToast: 'Stains cleared', resetToast: 'Reset',
+    pouring: 'Pouring …', full: 'Container full',
+    shirtOff: 'Belly free', pantsOff: 'Device exposed',
+    heels: 'Loosening the heels', slide: 'Sliding shoes past the toes',
+    flip: 'Turning the shoes · straps open', toShelf: 'Placing shoes on the shelf',
+    armsBack: 'Retracting arms', sockDown: 'Pulling the socks down', sockGone: 'Socks are on the shelf',
     figMissing: 'Figure missing', hang: 'Loading hangs', failed: 'Setup failed' }
 };
 let lang = 'de';
@@ -501,7 +479,6 @@ function applyLang(code) {
   $('language').value = lang;
   try { localStorage.setItem('catcher.lang', lang); } catch (e) {}
 }
-
 function report(msg) { const r = $('reason06'); if (r) r.textContent = String(msg); }
 addEventListener('error', e => report('FEHLER: ' + e.message + ' @ ' + e.lineno));
 
@@ -573,7 +550,7 @@ function addStain(x, z, size, color) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(size, 16),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .55 }));
   m.rotation.x = -Math.PI / 2;
-  m.position.set(x + rnd(-.02, .02), floor.position.y + .002, z + rnd(-.02, .02));
+  m.position.set(x + rnd(-.02, .02), .002, z + rnd(-.02, .02));
   stains.add(m);
 }
 
@@ -678,7 +655,7 @@ function measure() {
 }
 function fit() {
   let m = measure();
-  const torso = Math.max(.2, m.head.y - m.pelvis.y);
+  const torso = Math.max(.15, m.head.y - m.pelvis.y);
   figK = TORSO / torso;
   model.scale.multiplyScalar(figK);
   model.updateMatrixWorld(true);
@@ -688,14 +665,13 @@ function fit() {
   model.position.y += -TORSO - m.pelvis.y;
   model.updateMatrixWorld(true);
   pelvisY = -TORSO;
-  hipW = Math.max(.18, m.hipX * figK);
-  figW = Math.max(.3, hipW * 2);
+  hipW = Math.max(.16, m.hipX * figK);
+  figW = Math.max(.28, hipW * 2);
   const nb = new THREE.Box3().setFromObject(model);
-  figD = Math.max(.3, nb.max.z - nb.min.z);
-  const low = Math.min(...rBones.ankle.slice(0, 2).map(b => {
-    const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y;
-  }));
-  feetY = isFinite(low) ? low : -1.0;
+  figD = Math.max(.25, nb.max.z - nb.min.z);
+  const lows = rBones.ankle.slice(0, 2).map(b => { const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y; });
+  feetY = lows.length ? Math.min(...lows) : nb.min.y;
+  if (!isFinite(feetY)) feetY = nb.min.y;
 }
 function placeZones() {
   hitboxes.forEach(h => group.remove(h));
@@ -883,7 +859,6 @@ function buildStation() {
     panel(.13 * S, .025 * S, .1 * S, navyDark, w.x, w.y - .055 * S, w.z);
   });
 
-  /* Front: offener Rahmen */
   const frontH = pelvisY + .36 * S - gy;
   const postX = baseW * .37;
   [-1, 1].forEach(s => {
@@ -1124,9 +1099,25 @@ function buildGroin() {
   groin.visible = false;
 }
 
-/* ---------- Organe ---------- */
+/* ---------- Organe: Tentakel aus GLB + Greifarme ---------- */
+const TENTACLE_FILE = 'eldritch_horror_H_R_Gigerr_creature_0615040619_refine.glb';
+let tentacleSrc = null, tentacleTried = false;
 let organs = null;
 const tentacles = [], mechArms = [];
+
+function loadTentacleSource() {
+  if (tentacleTried) return;
+  tentacleTried = true;
+  new GLTFLoader().load(encodeURI(TENTACLE_FILE),
+    g => {
+      tentacleSrc = g.scene;
+      tentacleSrc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
+      if (organs) buildOrgans();
+    },
+    undefined,
+    () => { tentacleTried = true; });
+}
+
 function buildOrgans() {
   if (organs) { scene.remove(organs); organs.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   organs = new THREE.Group(); scene.add(organs);
@@ -1141,6 +1132,19 @@ function buildOrgans() {
       root.position.set(s * (baseW * .3 - k * .045 * S), gy + .02 * S, .12 * S - k * .07 * S);
       root.rotation.set(-.06 * k, s * .3, s * .2);
       organs.add(root);
+
+      if (tentacleSrc) {
+        const c = skClone(tentacleSrc);
+        const bb = new THREE.Box3().setFromObject(c);
+        const h = bb.getSize(new THREE.Vector3()).y || 1;
+        c.scale.setScalar(.5 * S / h);
+        c.position.y = -(bb.min.y * (.5 * S / h));
+        c.rotation.y = rnd(0, 6.28);
+        root.add(c);
+        tentacles.push({ joints: [root], phase: rnd(0, 6.28), speed: rnd(.4, .7), amp: .16, node: c });
+        return;
+      }
+
       const joints = []; let parent = root, r = .034 * S;
       for (let i = 0; i < 9; i++) {
         const j = new THREE.Group(); j.position.y = i ? .062 * S : 0; parent.add(j);
@@ -1182,39 +1186,117 @@ function buildOrgans() {
   });
 }
 
-/* ---------- Pose ---------- */
-function rotateWorld(bone, axis, angle) {
-  const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
-  const pq = new THREE.Quaternion();
-  bone.parent.getWorldQuaternion(pq);
-  bone.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
-  bone.updateMatrixWorld(true);
+/* ---------- Knochenauswahl: genau zwei pro Glied ---------- */
+const LIMB_RULES = {
+  thigh: [
+    [/thigh(?!.*twist)/i, 6], [/upper_?leg/i, 5], [/upleg/i, 5],
+    [/^leg$/i, 3], [/\bleg\b(?!.*lower)/i, 2]
+  ],
+  calf: [
+    [/calf(?!.*twist)/i, 6], [/shin/i, 5], [/lower_?leg/i, 5], [/leg_?lower/i, 5], [/knee/i, 3]
+  ],
+  ankle: [
+    [/^(ankle|foot)$/i, 6], [/ankle(?!.*twist)/i, 5], [/\bfoot\b/i, 4], [/toe_?base/i, 2]
+  ],
+  upperArm: [
+    [/upper_?arm(?!.*twist)/i, 6], [/arm_?upper/i, 5], [/shoulder/i, 4], [/clavicle/i, 2]
+  ]
+};
+function boneScore(name, rules) {
+  let best = 0;
+  for (const [re, w] of rules) if (re.test(name) && w > best) best = w;
+  if (/twist|roll|helper|ik|_end|nub/i.test(name)) best -= 2;
+  return best;
 }
-function poseSeated() {
+function boneDepth(b) {
+  let d = 0, p = b.parent;
+  while (p) { d++; p = p.parent; }
+  return d;
+}
+function pickPair(list, rules) {
+  const scored = list.map(b => {
+    const p = new THREE.Vector3(); b.getWorldPosition(p);
+    return { b, s: boneScore(b.name, rules), d: boneDepth(b), x: p.x };
+  }).filter(o => o.s > 0);
+  scored.sort((a, b) => (b.s - a.s) || (a.d - b.d));
+  const left = scored.filter(o => o.x <= 0)[0];
+  const right = scored.filter(o => o.x > 0)[0];
+  return [left ? left.b : null, right ? right.b : null];
+}
+
+/* ---------- Pose mit Nachführung ---------- */
+const POSE = {
+  _default: { thigh: -.08, calf: 1.55, ankle: -.16, arm: 1.15 },
+  itto: { thigh: -.12, calf: 1.66, ankle: -.2, arm: 1.3 },
+  orc: { thigh: -.12, calf: 1.68, ankle: -.2, arm: 1.25 },
+  troll: { thigh: -.12, calf: 1.7, ankle: -.22, arm: 1.3 },
+  zandalari: { thigh: -.12, calf: 1.66, ankle: -.2, arm: 1.25 },
+  kultiran: { thigh: -.1, calf: 1.6, ankle: -.18, arm: 1.2 },
+  eldritch: { thigh: -.1, calf: 1.6, ankle: -.18, arm: 1.2 }
+};
+let poseState = null;
+
+function applyPose(P) {
   const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
-  rBones.thigh.forEach(b => rotateWorld(b, X, -0.16));
-  rBones.calf.forEach(b => rotateWorld(b, X, 1.78));
-  rBones.ankle.forEach(b => rotateWorld(b, X, -0.25));
-  const p = new THREE.Vector3();
-  rBones.upperArm.forEach(b => { b.getWorldPosition(p); rotateWorld(b, Z, p.x > 0 ? -1.2 : 1.2); });
+  rBones.thigh.forEach(b => { if (b) rotateWorld(b, X, P.thigh); });
+  rBones.calf.forEach(b => { if (b) rotateWorld(b, X, P.calf); });
+  rBones.ankle.forEach(b => { if (b) rotateWorld(b, X, P.ankle); });
+  rBones.upperArm.forEach(b => {
+    if (!b) return;
+    const p = new THREE.Vector3(); b.getWorldPosition(p);
+    rotateWorld(b, Z, p.x > 0 ? -P.arm : P.arm);
+  });
   model.updateMatrixWorld(true);
 }
+function ankleY() {
+  const ys = rBones.ankle.filter(Boolean).map(b => { const p = new THREE.Vector3(); b.getWorldPosition(p); return p.y; });
+  return ys.length ? Math.min(...ys) : NaN;
+}
+function headY() { const p = new THREE.Vector3(); if (bones.head) bones.head.getWorldPosition(p); return p.y; }
+
+function poseSeated() {
+  const P = { ...(POSE[currentFig] || POSE._default) };
+  poseState = P;
+  if (!rBones.thigh.filter(Boolean).length) return;
+  applyPose(P);
+  const top = headY(), hip = fluidAnchor ? fluidAnchor.getWorldPosition(new THREE.Vector3()).y : top - 1;
+  const torso = Math.max(.1, top - hip);
+  const want = hip - torso * 1.32;
+  for (let i = 0; i < 12; i++) {
+    const a = ankleY();
+    if (!isFinite(a)) break;
+    const diff = a - want;
+    if (Math.abs(diff) < torso * .04) break;
+    P.calf = clamp(P.calf + (diff > 0 ? .07 : -.07), .45, 2.35);
+    applyPose(P);
+  }
+}
+
 function registerBones(m) {
+  const cand = { thigh: [], calf: [], ankle: [], upperArm: [] };
+  const boneList = [];
   m.traverse(c => {
     if (c.isMesh) { c.frustumCulled = false; const s = classify(c.name); if (s) outfit[s].push(c); }
     if (!c.isBone) return;
-    const n = c.name.toLowerCase();
-    if (n.includes('upleg') || n.includes('thigh')) rBones.thigh.push(c);
-    if ((n.includes('leg') && !n.includes('upleg')) || n.includes('calf') || n.includes('shin')) rBones.calf.push(c);
-    if (n.includes('upperarm') || (n.includes('arm') && !n.includes('fore') && !n.includes('lower'))) rBones.upperArm.push(c);
-    if ((n.includes('spine') || n.includes('chest')) && !bones.spine) bones.spine = c;
-    if (n.includes('jaw') || n.includes('chin')) bones.jaw = c;
-    if (n.includes('hand') || n.includes('wrist')) rBones.wrist.push(c);
-    if (n.includes('foot') || n.includes('ankle')) rBones.ankle.push(c);
-    if (n.includes('chest')) rBones.chest.push(c);
-    if (n.includes('head')) { rBones.head = c; bones.head = c; }
-    if (n.includes('pelvis') || n.includes('hips')) { if (!fluidAnchor) fluidAnchor = c; }
+    boneList.push(c);
+    const n = c.name;
+    for (const k in cand) if (boneScore(n, LIMB_RULES[k]) > 0) cand[k].push(c);
+    if (/(spine|chest)/i.test(n) && !bones.spine) bones.spine = c;
+    if (/(jaw|chin)/i.test(n)) bones.jaw = c;
+    if (/(hand|wrist)/i.test(n)) rBones.wrist.push(c);
+    if (/chest/i.test(n)) rBones.chest.push(c);
+    if (/head/i.test(n)) { rBones.head = c; bones.head = c; }
+    if (/(pelvis|hips)/i.test(n) && !fluidAnchor) fluidAnchor = c;
   });
+  rBones.thigh = pickPair(cand.thigh, LIMB_RULES.thigh);
+  rBones.calf = pickPair(cand.calf, LIMB_RULES.calf);
+  rBones.ankle = pickPair(cand.ankle, LIMB_RULES.ankle);
+  rBones.upperArm = pickPair(cand.upperArm, LIMB_RULES.upperArm);
+  if (!bones.head) { const c = boneList.find(b => /head/i.test(b.name)); if (c) { bones.head = c; rBones.head = c; } }
+  if (!fluidAnchor) { const c = boneList.find(b => /(pelvis|hips|root)/i.test(b.name)); if (c) fluidAnchor = c; }
+  if (!rBones.ankle.filter(Boolean).length) {
+    rBones.ankle = boneList.filter(b => /(foot|toe)/i.test(b.name)).slice(0, 2);
+  }
 }
 
 /* ---------- Zustand ---------- */
@@ -1228,7 +1310,6 @@ const S = {
 };
 let hoverZone = null, mood = 0, tickle = 0, feetT = 0;
 
-/* ---------- Aufbau ---------- */
 function finish(m, isGlb) {
   model = m;
   model.rotation.y = 0;
@@ -1243,10 +1324,10 @@ function finish(m, isGlb) {
   placeZones();
   buildStation();
   buildOrgans();
+  loadTentacleSource();
   if (isGlb) buildGroin();
   floor.position.y = feetY - .12;
   ring.position.y = feetY - .118;
-  stains.position.y = floor.position.y;
   setFoot('on', true);
   boot();
 }
@@ -1351,8 +1432,11 @@ function tick(dt) {
 const dbg = $('dbg');
 function updateDbg() {
   if (!document.body.classList.contains('dbg')) return;
-  dbg.textContent = `fig ${$('figure').value}  figK ${figK.toFixed(3)}  figW ${figW.toFixed(3)}  feet ${feetY.toFixed(3)}\n` +
-    `gear ${S.gear}  foot ${S.foot}  caught ${(S.caughtY + S.caughtW).toFixed(1)}`;
+  const names = k => rBones[k].filter(Boolean).map(b => b.name).join(', ') || '—';
+  dbg.textContent =
+    `fig ${currentFig}  figK ${figK.toFixed(3)}  figW ${figW.toFixed(3)}  feet ${feetY.toFixed(3)}\n` +
+    `thigh ${names('thigh')}\ncalf ${names('calf')}\nankle ${names('ankle')}\n` +
+    `pose ${poseState ? poseState.calf.toFixed(2) : '-'}  gear ${S.gear}  foot ${S.foot}`;
 }
 
 /* ---------- Loop ---------- */
@@ -1376,11 +1460,18 @@ function loop() {
   }
   if (organs && organs.visible) {
     const ex = 1 + tickle * 1.4 + feetT * .9;
-    tentacles.forEach(tt => tt.joints.forEach((j, i) => {
-      const a = tt.amp * (0.28 + i * .14) * ex;
-      j.rotation.z = Math.sin(t * tt.speed + tt.phase + i * .55) * a;
-      j.rotation.x = Math.cos(t * tt.speed * .78 + tt.phase + i * .42) * a * .7;
-    }));
+    tentacles.forEach(tt => {
+      if (tt.node) {
+        tt.node.rotation.z = Math.sin(t * tt.speed + tt.phase) * tt.amp * ex;
+        tt.node.rotation.x = Math.cos(t * tt.speed * .8 + tt.phase) * tt.amp * .5 * ex;
+        return;
+      }
+      tt.joints.forEach((j, i) => {
+        const a = tt.amp * (0.28 + i * .14) * ex;
+        j.rotation.z = Math.sin(t * tt.speed + tt.phase + i * .55) * a;
+        j.rotation.x = Math.cos(t * tt.speed * .78 + tt.phase + i * .42) * a * .7;
+      });
+    });
     mechArms.forEach(ma => {
       ma.joints.forEach((j, i) => {
         j.rotation.z = Math.sin(t * .82 + ma.phase + i * .85) * ma.amp * ex;
@@ -1420,7 +1511,7 @@ function goto(name) {
 }
 function boot() { $('start').hidden = true; goto('wide'); }
 
-/* ---------- Figur laden ---------- */
+/* ---------- Figuren ---------- */
 const FIGURES = [
   { id: 'komano', file: 'komano.glb' },
   { id: 'diluc', file: 'Diluc_SegsUltimate.glb' },
@@ -1438,11 +1529,20 @@ const FIGURES = [
   { id: 'xiao', file: 'Xiao_GooEngine16.glb' },
   { id: 'xingqiu', file: 'Xingqiu_SegsUltimate_1Ln8PdI.glb' },
   { id: 'zandalari', file: 'Zandalari_base_IK_v1-4.glb' },
-  { id: 'eldritch', file: 'eldritch_horror_H_R_Gigerr_creature_0615040619_refine.glb' },
   { id: 'bonnie', file: 'rckke_toy_bonnie_clothes.glb' },
   { id: 'proxy', file: null }
 ];
-let loadToken = 0;
+let currentFig = null, loadToken = 0;
+
+(function fillFigureSelect() {
+  const sel = $('figure');
+  FIGURES.forEach(f => {
+    const o = document.createElement('option');
+    o.value = f.id;
+    o.textContent = f.id === 'proxy' ? t('figure') + ' (Ersatz)' : f.id.charAt(0).toUpperCase() + f.id.slice(1);
+    sel.appendChild(o);
+  });
+})();
 
 function clearFigure() {
   if (model) { group.remove(model); model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
@@ -1470,6 +1570,7 @@ function attempt(m, isGlb) {
 
 function loadFigure(id) {
   const fig = FIGURES.find(f => f.id === id) || FIGURES[0];
+  currentFig = fig.id;
   try { localStorage.setItem('catcher.fig', fig.id); } catch (e) {}
   $('figure').value = fig.id;
   const token = ++loadToken;
@@ -1555,12 +1656,8 @@ $('collect').onclick = e => {
   const on = e.currentTarget.getAttribute('aria-checked') === 'true';
   e.currentTarget.setAttribute('aria-checked', !on);
   S.collect = !on;
-  if (on && S.caughtY + S.caughtW > 0) {
-    S.pouring = 1.6;
-    $('catchStep').textContent = t('pouring');
-  } else if (!on) {
-    $('catchStep').textContent = t('notPickedUp');
-  }
+  if (on && S.caughtY + S.caughtW > 0) { S.pouring = 1.6; $('catchStep').textContent = t('pouring'); }
+  else if (!on) $('catchStep').textContent = t('notPickedUp');
 };
 
 function setGear(v) {
@@ -1598,16 +1695,10 @@ document.querySelectorAll('#soleTools button').forEach(b => {
 });
 
 function sockState() {
-  outfit.socks.forEach(m => {
-    const pull = Math.max(S.sockL, S.sockR);
-    m.visible = S.foot !== 'off' && pull < 100;
-    m.scale.y = Math.max(.15, 1 - pull / 130);
-  });
-  dress.socks.forEach(m => {
-    const pull = Math.max(S.sockL, S.sockR);
-    m.visible = S.foot !== 'off' && pull < 100;
-    m.scale.y = Math.max(.15, 1 - pull / 130);
-  });
+  const pull = Math.max(S.sockL, S.sockR);
+  const scale = Math.max(.15, 1 - pull / 130);
+  outfit.socks.forEach(m => { m.visible = S.foot !== 'off' && pull < 100; m.scale.y = scale; });
+  dress.socks.forEach(m => { m.visible = S.foot !== 'off' && pull < 100; m.scale.y = scale; });
   const bare = S.sockL > 55 || S.sockR > 55;
   document.querySelectorAll('#soleTools button').forEach(b => {
     if (b.dataset.sole === 'paddle') b.disabled = !bare || S.foot === 'on';
@@ -1616,9 +1707,7 @@ function sockState() {
   $('backHint').textContent = S.foot === 'on' ? t('shoesOffFirst') : '';
   if (S.foot === 'on' && S.back) { S.back = false; $('back').setAttribute('aria-checked', false); }
 }
-
 function setFoot(mode, silent) {
-  const prev = S.foot;
   S.foot = mode;
   outfit.shoes.forEach(m => m.visible = mode === 'on');
   dress.shoes.forEach(m => m.visible = mode === 'on');
@@ -1790,8 +1879,8 @@ addEventListener('keydown', e => {
   if (e.key === 'r') goto('wide');
   if (e.key === 'o') $('orbit').click();
   if (e.key === 't') goto('toes');
-  if (e.key === '+') { S.gear = Math.min(3, S.gear + 1); setGear(S.gear); }
-  if (e.key === '-') { S.gear = Math.max(0, S.gear - 1); setGear(S.gear); }
+  if (e.key === '+') setGear(Math.min(3, S.gear + 1));
+  if (e.key === '-') setGear(Math.max(0, S.gear - 1));
 });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
