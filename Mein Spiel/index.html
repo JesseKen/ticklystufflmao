@@ -235,6 +235,34 @@ body.dbg #dbg { display: block; }
 @media (max-width: 960px) { #views { width: min(620px, calc(100% - 60px)); gap: 1px; } }
 @media (max-height: 680px) { :root { --edge: 12px; --row: 34px; --dock: 39px; } }
 </style>
+<script>
+(function () {
+  var seen = false;
+  function note(msg) {
+    var r = document.getElementById('reason06');
+    if (!r) return;
+    r.textContent = (r.textContent ? r.textContent + '\n' : '') + msg;
+  }
+  window.addEventListener('error', function (e) {
+    if (e.filename && /three|jsdelivr/.test(e.filename)) {
+      note('CDN: ' + (e.message || 'Modul nicht ladbar'));
+      return;
+    }
+    seen = true;
+    note('FEHLER: ' + (e.message || 'unbekannt') + ' · Zeile ' + (e.lineno || '?'));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    seen = true;
+    note('PROMISE: ' + ((e.reason && e.reason.message) || e.reason));
+  });
+  setTimeout(function () {
+    if (document.body.dataset.booted === '1') return;
+    var h = document.getElementById('title06');
+    if (h) h.textContent = 'Modul nicht gestartet';
+    note('Das Skript wurde nie ausgeführt — Syntaxfehler oder blockierter CDN-Import. Konsole mit F12 öffnen.');
+  }, 4000);
+})();
+</script>
 </head>
 <body class="bright">
 <main id="workspace">
@@ -483,7 +511,6 @@ function applyLang(code) {
   try { localStorage.setItem('catcher.lang', lang); } catch (e) {}
 }
 function report(msg) { const r = $('reason06'); if (r) r.textContent = String(msg); }
-addEventListener('error', e => report('FEHLER: ' + e.message + ' @ ' + e.lineno));
 
 /* ---------- Audio ---------- */
 let soundOn = false, audioCtx = null, lastVoice = 0;
@@ -560,6 +587,21 @@ function addStain(x, z, size, color) {
   m.position.set(x + rnd(-.02, .02), .002, z + rnd(-.02, .02));
   stains.add(m);
 }
+
+/* ---------- Materialien ---------- */
+const redMat = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5, metalness: .2 });
+const redDark = new THREE.MeshStandardMaterial({ color: 0x6b2418, roughness: .55, metalness: .25 });
+const navyMat = new THREE.MeshStandardMaterial({ color: 0x27313d, roughness: .45, metalness: .35 });
+const navyDark = new THREE.MeshStandardMaterial({ color: 0x171e26, roughness: .5, metalness: .3 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: .9 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xb3bbc2, roughness: .25, metalness: .9 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a55c, roughness: .25, metalness: .85 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f1316, roughness: .5 });
+const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: .95 });
+const ledMat = new THREE.MeshStandardMaterial({ color: 0xe8ff62, emissive: 0xb5d92c, emissiveIntensity: 1.7, roughness: .4 });
+const tentMat = new THREE.MeshStandardMaterial({ color: 0x5e2a3a, roughness: .55 });
+const tentDark = new THREE.MeshStandardMaterial({ color: 0x3d1a26, roughness: .62 });
+const padMat = new THREE.MeshStandardMaterial({ color: 0xd093a1, roughness: .5, emissive: 0x3a1019, emissiveIntensity: .35 });
 
 /* ---------- Werkzeuge: Hand, Bürste, Feder ---------- */
 const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
@@ -674,22 +716,13 @@ steamGeo.setAttribute('aSize', new THREE.BufferAttribute(steamSize, 1));
 steamGeo.setAttribute('aAlpha', new THREE.BufferAttribute(steamAlpha, 1));
 const steamMat = new THREE.ShaderMaterial({
   uniforms: { uColor: { value: new THREE.Color(0xf4f8fa) } },
-  vertexShader: `
-    attribute float aSize; attribute float aAlpha; varying float vA;
-    void main() {
-      vA = aAlpha;
-      vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = aSize * (240.0 / max(0.001, -mv.z));
-      gl_Position = projectionMatrix * mv;
-    }`,
-  fragmentShader: `
-    uniform vec3 uColor; varying float vA;
-    void main() {
-      float d = length(gl_PointCoord - vec2(0.5));
-      float a = smoothstep(0.5, 0.02, d) * vA;
-      if (a < 0.004) discard;
-      gl_FragColor = vec4(uColor, a);
-    }`,
+  vertexShader: 'attribute float aSize; attribute float aAlpha; varying float vA;' +
+    'void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);' +
+    'gl_PointSize = aSize * (240.0 / max(0.001, -mv.z)); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform vec3 uColor; varying float vA;' +
+    'void main(){ float d = length(gl_PointCoord - vec2(0.5));' +
+    'float a = smoothstep(0.5, 0.02, d) * vA; if (a < 0.004) discard;' +
+    'gl_FragColor = vec4(uColor, a); }',
   transparent: true, depthWrite: false, blending: THREE.NormalBlending
 });
 const steam = new THREE.Points(steamGeo, steamMat);
@@ -763,22 +796,6 @@ function updateSteam(dt) {
   steamGeo.attributes.position.needsUpdate = true;
   steamGeo.attributes.aAlpha.needsUpdate = true;
 }
-
-/* ---------- Materialien ---------- */
-const redMat = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5, metalness: .2 });
-const redDark = new THREE.MeshStandardMaterial({ color: 0x6b2418, roughness: .55, metalness: .25 });
-const navyMat = new THREE.MeshStandardMaterial({ color: 0x27313d, roughness: .45, metalness: .35 });
-const navyDark = new THREE.MeshStandardMaterial({ color: 0x171e26, roughness: .5, metalness: .3 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: .9 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0xb3bbc2, roughness: .25, metalness: .9 });
-const goldMat = new THREE.MeshStandardMaterial({ color: 0xd2a55c, roughness: .25, metalness: .85 });
-const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f1316, roughness: .5 });
-const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: .95 });
-const ledMat = new THREE.MeshStandardMaterial({ color: 0xe8ff62, emissive: 0xb5d92c, emissiveIntensity: 1.7, roughness: .4 });
-const tentMat = new THREE.MeshStandardMaterial({ color: 0x5e2a3a, roughness: .55 });
-const tentDark = new THREE.MeshStandardMaterial({ color: 0x3d1a26, roughness: .62 });
-const padMat = new THREE.MeshStandardMaterial({ color: 0xd093a1, roughness: .5, emissive: 0x3a1019, emissiveIntensity: .35 });
-buildTools();
 
 /* ---------- Figur ---------- */
 const group = new THREE.Group(); scene.add(group);
@@ -1921,7 +1938,6 @@ function loop() {
   renderer.render(scene, camera);
   if (S.feed) $('feedCanvas').getContext('2d').drawImage(renderer.domElement, 0, 0, 864, 486);
 }
-loop();
 
 /* ---------- Kameras ---------- */
 const CAMS = {
@@ -1966,15 +1982,16 @@ const FIGURES = [
 ];
 let currentFig = null, loadToken = 0;
 
-(function fillFigureSelect() {
+function fillFigureSelect() {
   const sel = $('figure');
+  sel.textContent = '';
   FIGURES.forEach(f => {
     const o = document.createElement('option');
     o.value = f.id;
     o.textContent = f.id === 'proxy' ? t('figure') + ' (Ersatz)' : f.id.charAt(0).toUpperCase() + f.id.slice(1);
     sel.appendChild(o);
   });
-})();
+}
 
 function clearFigure() {
   if (model) { group.remove(model); model.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
@@ -2038,12 +2055,6 @@ function loadFigure(id) {
       $('download06').style.width = '100%';
     });
 }
-
-/* ---------- Start ---------- */
-let savedLang = null, savedFig = null;
-try { savedLang = localStorage.getItem('catcher.lang'); savedFig = localStorage.getItem('catcher.fig'); } catch (e) {}
-applyLang(savedLang || 'de');
-loadFigure(new URLSearchParams(location.search).get('fig') || savedFig || 'komano');
 
 /* ---------- UI ---------- */
 $('figure').onchange = e => loadFigure(e.target.value);
@@ -2340,6 +2351,21 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+
+/* ---------- Start ---------- */
+let savedLang = null, savedFig = null;
+try { savedLang = localStorage.getItem('catcher.lang'); savedFig = localStorage.getItem('catcher.fig'); } catch (e) {}
+function init() {
+  try {
+    applyLang(savedLang || 'de');
+    fillFigureSelect();
+    loadFigure(new URLSearchParams(location.search).get('fig') || savedFig || 'komano');
+  } finally {
+    document.body.dataset.booted = '1';
+    loop();
+  }
+}
+init();
 </script>
 </body>
 </html>
