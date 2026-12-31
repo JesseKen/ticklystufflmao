@@ -410,6 +410,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const TORSO = 0.55;
+const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 if (location.search.includes('debug')) document.body.classList.add('dbg');
 
 const T = {
@@ -439,7 +440,8 @@ const T = {
     shirtOff: 'Bauch frei', pantsOff: 'Gerät sichtbar',
     heels: 'Fersen werden gelöst', slide: 'Schuhe gleiten über die Zehen',
     flip: 'Schuhe gedreht · Riemen geöffnet', toShelf: 'Schuhe auf das Brett',
-    armsBack: 'Arme fahren zurück', sockDown: 'Socken werden heruntergezogen', sockGone: 'Socken liegen auf dem Brett',
+    armsBack: 'Arme fahren zurück', sockDown: 'Greifer fassen die Socke und ziehen sie ab',
+    sockGone: 'Socken liegen auf dem Brett', sockGrip: 'Greifer fassen die Socke',
     figMissing: 'Figur fehlt', hang: 'Laden hängt', failed: 'Aufbau fehlgeschlagen' },
   en: { retry: 'Retry', lowGfx: 'Low graphics', pleasure: 'Pleasure', urge: 'Urge',
     clean: 'Clean', reset: 'Reset', resetHint: 'Press again to reset the scene, settings and totals. Language stays the same.',
@@ -467,7 +469,8 @@ const T = {
     shirtOff: 'Belly free', pantsOff: 'Device exposed',
     heels: 'Loosening the heels', slide: 'Sliding shoes past the toes',
     flip: 'Turning the shoes · straps open', toShelf: 'Placing shoes on the shelf',
-    armsBack: 'Retracting arms', sockDown: 'Pulling the socks down', sockGone: 'Socks are on the shelf',
+    armsBack: 'Retracting arms', sockDown: 'Grippers take the sock and pull it off',
+    sockGone: 'Socks are on the shelf', sockGrip: 'Grippers take the sock',
     figMissing: 'Figure missing', hang: 'Loading hangs', failed: 'Setup failed' }
 };
 let lang = 'de';
@@ -488,30 +491,34 @@ function ctx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
 }
-function moan(power, pitch = 1) {
+function moan(power, pitch = 1, style = 'voice') {
   if (!soundOn) return;
   const now = performance.now();
-  if (now - lastVoice < 500) return;
+  const gate = style === 'breath' ? 260 : style === 'gasp' ? 180 : 500;
+  if (now - lastVoice < gate) return;
   lastVoice = now;
   ctx();
-  const tt = audioCtx.currentTime, dur = .35 + power * .7;
-  const base = (118 + rnd(0, 24) + power * 58) * pitch;
+  const tt = audioCtx.currentTime;
+  const dur = style === 'gasp' ? .16 + power * .2 : style === 'breath' ? .5 + power * .55 : .35 + power * .7;
+  const base = style === 'gasp' ? (205 + rnd(0, 55) + power * 40) * pitch
+    : (118 + rnd(0, 24) + power * 58) * pitch;
   const out = audioCtx.createGain();
   out.gain.setValueAtTime(.0001, tt);
-  out.gain.linearRampToValueAtTime(.08 + power * .07, tt + .09);
+  out.gain.linearRampToValueAtTime((style === 'breath' ? .045 : .08) + power * .07, tt + .06);
   out.gain.exponentialRampToValueAtTime(.0001, tt + dur);
   const f = audioCtx.createBiquadFilter();
-  f.type = 'bandpass'; f.Q.value = 5;
+  f.type = 'bandpass'; f.Q.value = style === 'breath' ? 2.2 : 5;
   f.frequency.setValueAtTime(500 + power * 380, tt);
-  f.frequency.linearRampToValueAtTime(760 + power * 500, tt + dur);
+  f.frequency.linearRampToValueAtTime((style === 'gasp' ? 1100 : 760) + power * 500, tt + dur);
   f.connect(out); out.connect(audioCtx.destination);
-  [1, 2.02, 3.01].forEach((m, i) => {
+  const partials = style === 'breath' ? [1, 2.02] : [1, 2.02, 3.01];
+  partials.forEach((m, i) => {
     const o = audioCtx.createOscillator();
     o.type = i ? 'triangle' : 'sawtooth';
     o.frequency.setValueAtTime(base * m, tt);
     o.frequency.linearRampToValueAtTime(base * m * (1.05 + power * .1), tt + dur);
     const g = audioCtx.createGain(); g.gain.value = i ? .3 : 1;
-    const lfo = audioCtx.createOscillator(); lfo.frequency.value = 5.2 + i;
+    const lfo = audioCtx.createOscillator(); lfo.frequency.value = (style === 'breath' ? 3.4 : 5.2) + i;
     const lg = audioCtx.createGain(); lg.gain.value = 4 + power * 5;
     lfo.connect(lg); lfo.connect(o.frequency);
     o.connect(g); g.connect(f);
@@ -554,16 +561,194 @@ function addStain(x, z, size, color) {
   stains.add(m);
 }
 
+/* ---------- Werkzeuge: Hand, Bürste, Feder ---------- */
 const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
-{
-  const m = new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: .45 });
-  const p = new THREE.Mesh(new THREE.BoxGeometry(.1, .11, .04), m); p.position.set(0, .08, .03); toolGroup.add(p);
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(.012, .06, 4, 8), m);
-    f.position.set(-.038 + i * .025, .16, .03); toolGroup.add(f);
+const TOOLS = {};
+let toolFingers = [], toolBristles = [];
+function buildTools() {
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe6b795, roughness: .55 });
+  const nail = new THREE.MeshStandardMaterial({ color: 0xf7e2cf, roughness: .3 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9aa2a9, roughness: .3, metalness: .8 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: .7 });
+  const bristleMat = new THREE.MeshStandardMaterial({ color: 0xe6e1d2, roughness: .92 });
+  const bristleTip = new THREE.MeshStandardMaterial({ color: 0xcfd8dd, roughness: .9 });
+
+  const hand = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(.084, .098, .03), skin);
+  palm.position.set(0, .026, 0); hand.add(palm);
+  const knuck = new THREE.Mesh(new THREE.SphereGeometry(.031, 12, 10), skin);
+  knuck.scale.set(1.32, .72, .82); knuck.position.set(0, -.026, .004); hand.add(knuck);
+  [.034, .029, .024, .019].forEach((len, i) => {
+    let parent = new THREE.Group();
+    parent.position.set(-.031 + i * .0207, -.038, .006);
+    parent.rotation.x = .48;
+    hand.add(parent);
+    const chain = [];
+    for (let k = 0; k < 3; k++) {
+      const j = new THREE.Group();
+      if (k) j.position.y = -len * .55;
+      j.rotation.x = .24 + k * .16;
+      parent.add(j); chain.push(j);
+      const r = .0098 - k * .0018;
+      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(r, len * .5, 4, 8), skin);
+      seg.position.y = -len * .25; j.add(seg);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(r * .94, 8, 6), nail);
+      tip.scale.set(1, .5, .55); tip.position.set(0, -len * .5, r * .75); j.add(tip);
+      parent = j;
+    }
+    toolFingers.push(chain);
+  });
+  let thumbParent = new THREE.Group();
+  thumbParent.position.set(-.046, -.008, .012);
+  thumbParent.rotation.set(.3, 0, 1.05);
+  hand.add(thumbParent);
+  for (let k = 0; k < 2; k++) {
+    const j = new THREE.Group();
+    if (k) j.position.y = -.024;
+    j.rotation.x = .28;
+    thumbParent.add(j);
+    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(.0115 - k * .002, .02, 4, 8), skin);
+    seg.position.y = -.011; j.add(seg);
+    thumbParent = j;
   }
+  TOOLS.hand = hand;
+
+  function makeBrush(electric) {
+    const g = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(.013, .017, .15, 14), electric ? steel : wood);
+    handle.position.y = .066; g.add(handle);
+    const grip = new THREE.Mesh(new THREE.TorusGeometry(.019, .005, 6, 16), padMat);
+    grip.position.y = .1; grip.rotation.x = Math.PI / 2; g.add(grip);
+    const fer = new THREE.Mesh(new THREE.CylinderGeometry(.023, .019, .028, 16), steel);
+    fer.position.y = -.014; g.add(fer);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(.027, 14, 10), padMat);
+    pad.scale.set(1, .48, 1); pad.position.y = -.035; g.add(pad);
+    const bristles = new THREE.Group(); bristles.position.y = -.04; g.add(bristles);
+    for (let i = 0; i < 58; i++) {
+      const a = (i / 58) * Math.PI * 2, rr = Math.sqrt((i + .5) / 58) * .022;
+      const b = new THREE.Mesh(new THREE.ConeGeometry(.0022, .02 + Math.random() * .01, 5),
+        i % 3 ? bristleMat : bristleTip);
+      b.position.set(Math.cos(a) * rr, -.011, Math.sin(a) * rr);
+      b.rotation.x = Math.PI;
+      bristles.add(b);
+    }
+    if (electric) {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(.006, 8, 6), ledMat);
+      led.position.set(.017, .03, 0); g.add(led);
+    }
+    toolBristles.push(bristles);
+    return g;
+  }
+  TOOLS.brush = makeBrush(false);
+  TOOLS.electric = makeBrush(true);
+
+  const feather = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.0032, .0022, .17, 8),
+    new THREE.MeshStandardMaterial({ color: 0xf0e8d8, roughness: .5 }));
+  shaft.position.y = .045; feather.add(shaft);
+  const vane = new THREE.Mesh(new THREE.SphereGeometry(.034, 14, 10), padMat);
+  vane.scale.set(.5, 2.0, .14); vane.position.y = .075; feather.add(vane);
+  TOOLS.feather = feather;
+
+  Object.values(TOOLS).forEach(g => { g.visible = false; toolGroup.add(g); });
   toolGroup.rotation.x = .45;
 }
+buildTools();
+function refreshTool() {
+  const want = S.sole === 'electric' ? 'electric' : S.sole === 'paddle' ? 'brush' : 'hand';
+  Object.entries(TOOLS).forEach(([k, g]) => { g.visible = k === want; });
+}
+
+/* ---------- Dampf aus Schweiß ---------- */
+const STEAM_MAX = 260;
+const steamPos = new Float32Array(STEAM_MAX * 3);
+const steamSize = new Float32Array(STEAM_MAX);
+const steamAlpha = new Float32Array(STEAM_MAX);
+const steamVel = new Float32Array(STEAM_MAX * 3);
+const steamLife = new Float32Array(STEAM_MAX);
+const steamMax = new Float32Array(STEAM_MAX);
+let steamCursor = 0;
+const steamGeo = new THREE.BufferGeometry();
+steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
+steamGeo.setAttribute('aSize', new THREE.BufferAttribute(steamSize, 1));
+steamGeo.setAttribute('aAlpha', new THREE.BufferAttribute(steamAlpha, 1));
+const steamMat = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(0xf4f8fa) } },
+  vertexShader: `
+    attribute float aSize; attribute float aAlpha; varying float vA;
+    void main() {
+      vA = aAlpha;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * (240.0 / max(0.001, -mv.z));
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform vec3 uColor; varying float vA;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      float a = smoothstep(0.5, 0.02, d) * vA;
+      if (a < 0.004) discard;
+      gl_FragColor = vec4(uColor, a);
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.NormalBlending
+});
+const steam = new THREE.Points(steamGeo, steamMat);
+steam.frustumCulled = false;
+scene.add(steam);
+function clearSteam() {
+  steamLife.fill(0); steamAlpha.fill(0);
+  steamGeo.attributes.aAlpha.needsUpdate = true;
+}
+function spawnSteam(n) {
+  if (!model) return;
+  for (let k = 0; k < n; k++) {
+    let idx = -1;
+    for (let j = 0; j < STEAM_MAX; j++) {
+      const c = (steamCursor + j) % STEAM_MAX;
+      if (steamLife[c] <= 0) { idx = c; steamCursor = (c + 1) % STEAM_MAX; break; }
+    }
+    if (idx < 0) return;
+    const atFeet = Math.random() < .3;
+    const px = rnd(-1, 1) * figW * (atFeet ? .7 : .5);
+    const py = atFeet ? rnd(feetY - .02, feetY + .12) : rnd(pelvisY - .05, pelvisY + TORSO * .95);
+    const pz = atFeet ? rnd(-.3, .1) : rnd(-.1, figD * .35);
+    steamPos[idx * 3] = px;
+    steamPos[idx * 3 + 1] = py;
+    steamPos[idx * 3 + 2] = pz;
+    steamVel[idx * 3] = rnd(-.03, .03);
+    steamVel[idx * 3 + 1] = rnd(.035, .11);
+    steamVel[idx * 3 + 2] = rnd(-.02, .03);
+    steamMax[idx] = rnd(1.4, 3.1);
+    steamLife[idx] = steamMax[idx];
+    steamSize[idx] = rnd(.3, .85);
+  }
+  steamGeo.attributes.position.needsUpdate = true;
+  steamGeo.attributes.aSize.needsUpdate = true;
+}
+function updateSteam(dt) {
+  if (S.mist === 'off') {
+    for (let i = 0; i < STEAM_MAX; i++) steamAlpha[i] *= .9;
+    steamGeo.attributes.aAlpha.needsUpdate = true;
+    return;
+  }
+  const heat = clamp(.35 + tickle * .9 + feetT * .7 + S.pleasure / 130 + (S.odor ? .3 : 0), 0, 2);
+  const rate = (S.mist === 'heavy' ? 46 : 15) * heat;
+  steamAcc += rate * dt;
+  if (steamAcc >= 1) { const n = Math.floor(steamAcc); steamAcc -= n; spawnSteam(n); }
+  for (let i = 0; i < STEAM_MAX; i++) {
+    if (steamLife[i] <= 0) { steamAlpha[i] = 0; continue; }
+    steamLife[i] -= dt;
+    const k = clamp(steamLife[i] / steamMax[i], 0, 1);
+    steamAlpha[i] = Math.sin(Math.PI * (1 - k)) * .34;
+    steamPos[i * 3] += steamVel[i * 3] * dt;
+    steamPos[i * 3 + 1] += steamVel[i * 3 + 1] * dt;
+    steamPos[i * 3 + 2] += steamVel[i * 3 + 2] * dt;
+    steamVel[i * 3] += rnd(-.05, .05) * dt;
+  }
+  steamGeo.attributes.position.needsUpdate = true;
+  steamGeo.attributes.aAlpha.needsUpdate = true;
+}
+let steamAcc = 0;
 
 /* ---------- Materialien ---------- */
 const redMat = new THREE.MeshStandardMaterial({ color: 0x9c3a28, roughness: .5, metalness: .2 });
@@ -1057,7 +1242,8 @@ function buildKomano() {
   });
 
   [ankL, ankR].forEach(p => {
-    tube(V3(p.x, p.y, p.z), V3(p.x, p.y + .1, p.z + .004), .044, .044, sockMat, dress.socks);
+    const tb = tube(V3(p.x, p.y, p.z), V3(p.x, p.y + .1, p.z + .004), .044, .044, sockMat, dress.socks);
+    if (tb) tb.userData.roll = true;
     dress.socks.push(ball(V3(p.x, p.y - .012, p.z - .05), .036, sockMat, .95, .8, 1.35));
   });
   [ankL, ankR].forEach(p => {
@@ -1099,11 +1285,11 @@ function buildGroin() {
   groin.visible = false;
 }
 
-/* ---------- Organe: Tentakel aus GLB + Greifarme ---------- */
+/* ---------- Organe: Tentakel, Greifarme, Sockengreifer ---------- */
 const TENTACLE_FILE = 'eldritch_horror_H_R_Gigerr_creature_0615040619_refine.glb';
 let tentacleSrc = null, tentacleTried = false;
 let organs = null;
-const tentacles = [], mechArms = [];
+const tentacles = [], mechArms = [], sockArms = [];
 
 function loadTentacleSource() {
   if (tentacleTried) return;
@@ -1118,6 +1304,96 @@ function loadTentacleSource() {
     () => { tentacleTried = true; });
 }
 
+function segMesh(len, r1, r2, mat) {
+  const geo = new THREE.CylinderGeometry(r1, r2, 1, 10);
+  geo.translate(0, .5, 0);
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.y = len;
+  m.frustumCulled = false;
+  return m;
+}
+function placeSeg(mesh, from, to) {
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length() || 1e-4;
+  mesh.position.copy(from);
+  mesh.scale.y = len;
+  mesh.quaternion.setFromUnitVectors(AY, dir.normalize());
+}
+
+function buildSockArms(S, gy, backWall) {
+  sockArms.length = 0;
+  const ankles = rBones.ankle.filter(Boolean).map(b => { const v = new THREE.Vector3(); b.getWorldPosition(v); return v; });
+  ankles.slice(0, 2).forEach(a => {
+    const side = a.x > 0 ? 1 : -1;
+    const base = new THREE.Vector3(a.x + side * .075 * S, gy + .015 * S, backWall + .015 * S);
+    const root = new THREE.Group();
+    organs.add(root);
+
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(.03 * S, .038 * S, .04 * S, 12), navyDark);
+    mount.position.copy(base); mount.rotation.z = side * .25; root.add(mount);
+    const swivel = new THREE.Mesh(new THREE.SphereGeometry(.026 * S, 12, 10), blackMat);
+    swivel.position.copy(base); root.add(swivel);
+
+    const upper = segMesh(.2 * S, .017 * S, .021 * S, navyDark); root.add(upper);
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(.02 * S, 10, 8), blackMat); root.add(elbow);
+    const fore = segMesh(.16 * S, .012 * S, .016 * S, steelMat); root.add(fore);
+
+    const hand = new THREE.Group(); root.add(hand);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(.048 * S, .052 * S, .02 * S), steelMat);
+    palm.position.y = -.02 * S; hand.add(palm);
+    const jaws = [];
+    [-1, 1].forEach(g => {
+      const jaw = new THREE.Group();
+      jaw.position.set(g * .018 * S, -.04 * S, 0);
+      hand.add(jaw);
+      const f1 = new THREE.Mesh(new THREE.CapsuleGeometry(.0065 * S, .028 * S, 4, 8), navyDark);
+      f1.position.y = -.015 * S; f1.rotation.z = -g * .42; jaw.add(f1);
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(.0075 * S, 8, 6), padMat);
+      pad.position.set(-g * .005 * S, -.032 * S, 0); jaw.add(pad);
+      jaws.push(jaw);
+    });
+
+    const start = a.clone().add(new THREE.Vector3(0, .19 * S, 0));
+    const end = a.clone().add(new THREE.Vector3(0, -.03 * S, -.135 * S));
+    sockArms.push({ base, start, end, side, upper, fore, elbow, hand, jaws, reach: 0, retract: 0, root });
+  });
+}
+
+function updateSockArms(dt, tt) {
+  sockArms.forEach((arm, i) => {
+    const pull = clamp((i === 0 ? S.sockR : S.sockL) / 100, 0, 1);
+    const wantReach = pull > .001 && arm.retract < .6 ? 1 : 0;
+    arm.reach += (wantReach - arm.reach) * Math.min(1, dt * 4);
+    arm.retract += ((pull >= .999 ? 1 : 0) - arm.retract) * Math.min(1, dt * 2.6);
+    const vis = arm.reach > .01;
+    arm.root.visible = vis;
+    if (!vis) return;
+
+    const sockPt = new THREE.Vector3().lerpVectors(arm.start, arm.end, pull);
+    sockPt.x += arm.side * .035 * TORSO;
+    const park = arm.base.clone().add(new THREE.Vector3(arm.side * .07 * TORSO, .22 * TORSO, .05 * TORSO));
+    const f = arm.reach * (1 - arm.retract);
+    const target = park.clone().lerp(sockPt, f);
+    target.y += Math.sin(tt * 21 + i * 2) * .0012 * arm.reach;
+    target.x += Math.sin(tt * 14 + i) * .0009 * arm.reach;
+
+    const mid = arm.base.clone().lerp(target, .55);
+    mid.x += arm.side * .085 * TORSO;
+    mid.y += .05 * TORSO;
+    mid.z += .03 * TORSO;
+
+    placeSeg(arm.upper, arm.base, mid);
+    placeSeg(arm.fore, mid, target);
+    arm.elbow.position.copy(mid);
+    arm.elbow.scale.setScalar(1 + Math.sin(tt * 3) * .03);
+    arm.hand.position.copy(target);
+    arm.hand.quaternion.setFromUnitVectors(AY, new THREE.Vector3(0, -1, .18).normalize());
+    arm.hand.rotateZ(Math.sin(tt * 5 + i) * .05);
+    const grip = clamp((arm.reach - .72) * 3.6, 0, 1) * (1 - arm.retract);
+    arm.jaws.forEach((j, k) => { j.rotation.z = (k ? -1 : 1) * grip * .8; });
+  });
+}
+
 function buildOrgans() {
   if (organs) { scene.remove(organs); organs.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   organs = new THREE.Group(); scene.add(organs);
@@ -1125,6 +1401,8 @@ function buildOrgans() {
   const S = TORSO, bodyW = figW, baseW = bodyW * 2.7;
   const gy = feetY - .05 * S, headY = pelvisY + TORSO, topY = headY + .55 * S;
   const podX = (bodyW * .78) / 2 + .42 * S, wallH = topY - gy;
+  const ankZ = rBones.ankle.filter(Boolean).map(b => { const v = new THREE.Vector3(); b.getWorldPosition(v); return v.z; });
+  const backWall = (ankZ.length ? Math.min(...ankZ) : -.3 * S) - .18 * S;
 
   [-1, 1].forEach(s => {
     [0, 1].forEach(k => {
@@ -1184,6 +1462,8 @@ function buildOrgans() {
     }
     mechArms.push({ joints, phase: rnd(0, 6.28), amp: .085, grip: tip });
   });
+
+  buildSockArms(S, gy, backWall);
 }
 
 /* ---------- Knochenauswahl: genau zwei pro Glied ---------- */
@@ -1224,7 +1504,7 @@ function pickPair(list, rules) {
   return [left ? left.b : null, right ? right.b : null];
 }
 
-/* ---------- Pose mit Nachführung ---------- */
+/* ---------- Pose, weiche Haltung, Reaktionen ---------- */
 const POSE = {
   _default: { thigh: -.08, calf: 1.55, ankle: -.16, arm: 1.15 },
   itto: { thigh: -.12, calf: 1.66, ankle: -.2, arm: 1.3 },
@@ -1236,15 +1516,23 @@ const POSE = {
 };
 let poseState = null;
 
+function rotateWorld(bone, axis, angle) {
+  const q = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+  const pq = new THREE.Quaternion();
+  bone.parent.getWorldQuaternion(pq);
+  bone.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
+  bone.updateMatrixWorld(true);
+}
+
 function applyPose(P) {
-  const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
-  rBones.thigh.forEach(b => { if (b) rotateWorld(b, X, P.thigh); });
-  rBones.calf.forEach(b => { if (b) rotateWorld(b, X, P.calf); });
-  rBones.ankle.forEach(b => { if (b) rotateWorld(b, X, P.ankle); });
-  rBones.upperArm.forEach(b => {
+  rBones.thigh.forEach(b => { if (b) rotateWorld(b, AX, P.thigh); });
+  rBones.calf.forEach(b => { if (b) rotateWorld(b, AX, P.calf); });
+  rBones.ankle.forEach(b => { if (b) rotateWorld(b, AX, P.ankle); });
+  rBones.upperArm.forEach((b, i) => {
     if (!b) return;
     const p = new THREE.Vector3(); b.getWorldPosition(p);
-    rotateWorld(b, Z, p.x > 0 ? -P.arm : P.arm);
+    const asym = i === 1 ? 1.06 : .94;
+    rotateWorld(b, AZ, (p.x > 0 ? -P.arm : P.arm) * asym);
   });
   model.updateMatrixWorld(true);
 }
@@ -1257,7 +1545,7 @@ function headY() { const p = new THREE.Vector3(); if (bones.head) bones.head.get
 function poseSeated() {
   const P = { ...(POSE[currentFig] || POSE._default) };
   poseState = P;
-  if (!rBones.thigh.filter(Boolean).length) return;
+  if (!rBones.thigh.filter(Boolean).length) { captureSoft(); return; }
   applyPose(P);
   const top = headY(), hip = fluidAnchor ? fluidAnchor.getWorldPosition(new THREE.Vector3()).y : top - 1;
   const torso = Math.max(.1, top - hip);
@@ -1269,6 +1557,78 @@ function poseSeated() {
     if (Math.abs(diff) < torso * .04) break;
     P.calf = clamp(P.calf + (diff > 0 ? .07 : -.07), .45, 2.35);
     applyPose(P);
+  }
+  captureSoft();
+}
+
+/* weiche Grundhaltung: Ruhequaternionen + Dauerbewegung */
+const softBase = [];
+function captureSoft() {
+  softBase.length = 0;
+  const push = b => { if (b) softBase.push({ b, q: b.quaternion.clone() }); };
+  push(bones.spine); push(rBones.chest[0]); push(bones.head); push(bones.jaw);
+  rBones.upperArm.forEach(push); rBones.thigh.forEach(push);
+  rBones.calf.forEach(push); rBones.ankle.forEach(push); rBones.wrist.forEach(push);
+}
+
+const REACTIONS = ['twitch', 'gasp', 'away', 'shrug', 'shudder', 'sag', 'curl'];
+let react = { id: '', t: 0, dur: 1, amp: 0 };
+let reactTimer = 1.6;
+function fireReact(id, amp = 1) {
+  react.id = id; react.t = 0; react.dur = rnd(.55, 1.5); react.amp = amp;
+}
+
+function softLayer(tt) {
+  if (!softBase.length) return;
+  softBase.forEach(o => o.b.quaternion.copy(o.q));
+  const br = Math.sin(tt * 1.75) * .5 + .5;
+  const ex = clamp(tickle * .8 + feetT * .6 + S.pleasure / 190, 0, 1.4);
+  const rot = (b, ax, a) => { if (b) rotateWorld(b, ax, a); };
+
+  rot(bones.spine, AX, -.011 * br + .022 * ex);
+  rot(rBones.chest[0], AX, -.007 * br - .008 * ex);
+  rot(bones.head, AX, .009 * br - .016 * ex);
+  rot(bones.head, AZ, Math.sin(tt * .62) * .035);
+  rot(bones.head, AY, Math.sin(tt * .41) * .05);
+  rBones.upperArm.forEach((b, i) => {
+    const s = i ? 1 : -1;
+    rot(b, AZ, s * (.022 * br + .03 * ex));
+    rot(b, AX, Math.sin(tt * .8 + i) * .018);
+  });
+  rBones.wrist.forEach((b, i) => rot(b, AX, Math.sin(tt * 1.3 + i * 2) * .06 * (.3 + ex)));
+  rBones.thigh.forEach((b, i) => rot(b, AX, Math.sin(tt * .7 + i * 1.4) * .012));
+  rBones.ankle.forEach((b, i) => rot(b, AX, Math.sin(tt * 1.1 + i) * .03 * (.2 + ex)));
+
+  if (react.t < react.dur) {
+    const k = clamp(react.t / react.dur, 0, 1);
+    const env = Math.sin(Math.PI * k) * react.amp;
+    switch (react.id) {
+      case 'twitch':
+        rBones.calf.forEach((b, i) => rot(b, AX, (i ? 1 : -1) * .085 * env));
+        rot(bones.spine, AZ, Math.sin(react.t * 40) * .03 * env);
+        break;
+      case 'gasp':
+        rot(bones.head, AX, -.24 * env); rot(rBones.chest[0], AX, -.11 * env);
+        break;
+      case 'away':
+        rot(bones.head, AY, .55 * env); rot(bones.head, AZ, -.12 * env);
+        break;
+      case 'shrug':
+        rBones.upperArm.forEach((b, i) => rot(b, AZ, (i ? 1 : -1) * .22 * env));
+        break;
+      case 'shudder': {
+        const j = Math.sin(react.t * 52) * .055 * env;
+        rot(bones.spine, AZ, j); rot(bones.head, AZ, -j * 1.7);
+        break;
+      }
+      case 'sag':
+        rot(bones.spine, AX, .17 * env); rot(bones.head, AX, .1 * env);
+        rBones.upperArm.forEach((b, i) => rot(b, AZ, (i ? 1 : -1) * .1 * env));
+        break;
+      case 'curl':
+        rBones.ankle.forEach((b, i) => rot(b, AX, (i ? -1 : 1) * .45 * env));
+        break;
+    }
   }
 }
 
@@ -1309,6 +1669,7 @@ const S = {
   frozen: false, running: false, pouring: 0, cleanUI: false, feed: false, mist: 'gradual'
 };
 let hoverZone = null, mood = 0, tickle = 0, feetT = 0;
+let sockAnim = null;
 
 function finish(m, isGlb) {
   model = m;
@@ -1328,7 +1689,10 @@ function finish(m, isGlb) {
   if (isGlb) buildGroin();
   floor.position.y = feetY - .12;
   ring.position.y = feetY - .118;
+  S.sockL = 0; S.sockR = 0; sockAnim = null; syncSockSliders();
+  clearSteam();
   setFoot('on', true);
+  refreshTool();
   boot();
 }
 
@@ -1350,7 +1714,8 @@ addEventListener('pointerup', e => {
   const z = hit.object.userData.zone;
   if (!S.lockedPulse) S.urge = clamp(S.urge + 6 * z.sens, 0, 100);
   mood = clamp(mood + .4, 0, 1);
-  moan(clamp(z.sens / 3, .2, 1));
+  fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)], rnd(.6, 1));
+  moan(clamp(z.sens / 3, .2, 1), rnd(.9, 1.15), Math.random() < .4 ? 'gasp' : 'voice');
 });
 stage.addEventListener('pointermove', e => {
   if (dragging || !model) { toolGroup.visible = false; hoverZone = null; return; }
@@ -1359,7 +1724,7 @@ stage.addEventListener('pointermove', e => {
     hoverZone = hit.object.userData.zone;
     toolGroup.visible = true;
     toolGroup.scale.setScalar(figK);
-    toolGroup.position.copy(hit.point).add(new THREE.Vector3(0, 0, .03));
+    toolGroup.position.copy(hit.point).add(new THREE.Vector3(0, .075 * figK, .035 * figK));
     toolGroup.lookAt(hit.point.clone().add(new THREE.Vector3(0, 0, 1)));
   } else { hoverZone = null; toolGroup.visible = false; }
 });
@@ -1376,7 +1741,8 @@ function ejaculate(white) {
     S.urineCount++; S.urineMl += 3.2;
     if (S.collect) S.caughtY = Math.min(S.cap - S.caughtW, S.caughtY + 3.4);
   }
-  moan(1, white ? .9 : 1.15);
+  moan(1, white ? .9 : 1.15, 'voice');
+  fireReact('shudder', 1);
   if (fluidAnchor) {
     const p = new THREE.Vector3(); fluidAnchor.getWorldPosition(p);
     addStain(p.x, p.z + .1, .05 + Math.random() * .03, white ? 0xf3f1e6 : 0xf0d98a);
@@ -1412,6 +1778,18 @@ function tick(dt) {
   S.pleasure = Math.max(0, S.pleasure - .4 * dt);
   tickle *= .95; feetT *= .94; mood *= .98;
 
+  reactTimer -= dt;
+  if (reactTimer <= 0) {
+    const heat = clamp(tickle * 1.7 + feetT * 1.5 + (S.front ? .5 : 0) + (S.back ? .6 : 0) + S.pleasure / 150, 0, 2.2);
+    reactTimer = rnd(1.7, 4.4) / (.5 + heat);
+    fireReact(REACTIONS[Math.floor(Math.random() * REACTIONS.length)], rnd(.45, 1));
+    if (Math.random() < .55) moan(rnd(.2, .65), rnd(.82, 1.22), Math.random() < .5 ? 'breath' : 'voice');
+  }
+
+  const sweat = clamp(exertion(), 0, 1);
+  skinMat.roughness = .62 - sweat * .3;
+  skinDeep.roughness = .65 - sweat * .3;
+
   $('amount').textContent = Math.round(S.pleasure) + '%';
   $('urge').textContent = Math.round(S.urge) + '%';
   $('fill').style.transform = `scaleX(${S.pleasure / 100})`;
@@ -1427,6 +1805,9 @@ function tick(dt) {
   $('pleasureGauge').classList.toggle('active', S.gear > 0 || hoverZone !== null);
   $('urgeGauge').classList.toggle('active', S.back || S.front);
 }
+function exertion() {
+  return tickle * .55 + feetT * .45 + S.pleasure / 190 + (S.odor ? .15 : 0);
+}
 
 /* ---------- Debug ---------- */
 const dbg = $('dbg');
@@ -1436,7 +1817,8 @@ function updateDbg() {
   dbg.textContent =
     `fig ${currentFig}  figK ${figK.toFixed(3)}  figW ${figW.toFixed(3)}  feet ${feetY.toFixed(3)}\n` +
     `thigh ${names('thigh')}\ncalf ${names('calf')}\nankle ${names('ankle')}\n` +
-    `pose ${poseState ? poseState.calf.toFixed(2) : '-'}  gear ${S.gear}  foot ${S.foot}`;
+    `pose ${poseState ? poseState.calf.toFixed(2) : '-'}  gear ${S.gear}  foot ${S.foot}\n` +
+    `sock L${S.sockL} R${S.sockR}  arms ${sockArms.length}  react ${react.id}`;
 }
 
 /* ---------- Loop ---------- */
@@ -1446,18 +1828,30 @@ function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), .05);
   t += dt;
+
+  if (sockAnim) {
+    sockAnim.t += dt;
+    const k = clamp(sockAnim.t / sockAnim.dur, 0, 1);
+    const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    S.sockL = S.sockR = Math.round(e * 100);
+    syncSockSliders(); sockState();
+    if (k >= 1) { sockAnim = null; setFoot('off'); }
+  }
+
   if (model && !S.frozen) tick(dt);
   if (model) {
-    if (headGrp) {
-      headGrp.rotation.z = Math.sin(t * 7) * .08 * mood;
-      headGrp.rotation.x = Math.sin(t * 5.4) * .035 * Math.max(tickle, feetT);
-    }
+    softLayer(t);
+    if (headGrp) headGrp.rotation.z = Math.sin(t * 7) * .05 * mood;
     if (tailGrp) {
       tailGrp.rotation.z = Math.sin(t * .8) * .16 + Math.sin(t * 2.3) * .05;
       tailGrp.rotation.x = Math.sin(t * 1.1) * .07;
     }
+    group.position.y = Math.sin(t * 1.75) * .0022;
+    group.rotation.z = Math.sin(t * .55) * .004;
     updateDbg();
   }
+  updateSteam(dt);
+
   if (organs && organs.visible) {
     const ex = 1 + tickle * 1.4 + feetT * .9;
     tentacles.forEach(tt => {
@@ -1479,10 +1873,17 @@ function loop() {
       });
       if (ma.grip) ma.grip.rotation.z = Math.sin(t * 2.6 + ma.phase) * .45;
     });
+    updateSockArms(dt, t);
   }
+
   if (toolGroup.visible) {
-    toolGroup.rotation.z = Math.sin(t * 18) * .12;
+    toolGroup.rotation.z = Math.sin(t * 18) * .1;
     toolGroup.position.y += Math.sin(t * 16) * .0006;
+    const wig = Math.sin(t * 11);
+    toolFingers.forEach((chain, i) => chain.forEach((j, k) => {
+      j.rotation.x = .24 + k * .16 + wig * .1 * (1 + k * .4) * (i % 2 ? -1 : 1);
+    }));
+    toolBristles.forEach(b => { b.rotation.y = t * (S.sole === 'electric' ? 9 : 1.2); });
   }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
   if (S.pouring > 0) {
@@ -1553,10 +1954,12 @@ function clearFigure() {
   Object.keys(outfit).forEach(k => { outfit[k].length = 0; });
   Object.keys(dress).forEach(k => { dress[k].length = 0; });
   if (organs) { scene.remove(organs); organs.traverse(o => { if (o.geometry) o.geometry.dispose(); }); organs = null; }
-  tentacles.length = 0; mechArms.length = 0;
+  tentacles.length = 0; mechArms.length = 0; sockArms.length = 0;
+  softBase.length = 0; sockAnim = null;
   shelfProps.shoe.length = 0; shelfProps.sock.length = 0;
   while (station.children.length) station.remove(station.children[0]);
   while (stains.children.length) stains.remove(stains.children[0]);
+  clearSteam();
   toolGroup.visible = false; hoverZone = null;
 }
 
@@ -1691,14 +2094,28 @@ document.querySelectorAll('#soleTools button').forEach(b => {
   b.onclick = () => {
     S.sole = b.dataset.sole;
     document.querySelectorAll('#soleTools button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    refreshTool();
   };
 });
 
+function rollSock(m, p) {
+  if (!m.userData.base) {
+    m.userData.base = { y: m.position.y, z: m.position.z, sy: m.scale.y };
+    if (m.userData.roll === undefined) m.userData.roll = true;
+  }
+  const b = m.userData.base;
+  if (!m.userData.roll) { m.scale.y = b.sy; return; }
+  m.scale.y = b.sy * Math.max(.06, 1 - p * .96);
+  m.position.y = b.y - p * .105;
+  m.position.z = b.z - p * .03;
+}
 function sockState() {
   const pull = Math.max(S.sockL, S.sockR);
-  const scale = Math.max(.15, 1 - pull / 130);
-  outfit.socks.forEach(m => { m.visible = S.foot !== 'off' && pull < 100; m.scale.y = scale; });
-  dress.socks.forEach(m => { m.visible = S.foot !== 'off' && pull < 100; m.scale.y = scale; });
+  const show = S.foot !== 'off' && pull < 100;
+  [...outfit.socks, ...dress.socks].forEach(m => {
+    m.visible = show;
+    if (show) rollSock(m, pull / 100);
+  });
   const bare = S.sockL > 55 || S.sockR > 55;
   document.querySelectorAll('#soleTools button').forEach(b => {
     if (b.dataset.sole === 'paddle') b.disabled = !bare || S.foot === 'on';
@@ -1717,7 +2134,7 @@ function setFoot(mode, silent) {
   sockState();
   if (silent) return;
   const steps = mode === 'on' ? [t('heels'), t('slide'), t('flip')]
-    : mode === 'socks' ? [t('sockDown')] : [t('toShelf'), t('armsBack'), t('sockGone')];
+    : mode === 'socks' ? [t('sockGrip'), t('sockDown')] : [t('toShelf'), t('armsBack'), t('sockGone')];
   let i = 0;
   $('wearStep').textContent = steps[0];
   const iv = setInterval(() => {
@@ -1734,6 +2151,12 @@ function syncSockSliders() {
     inp.nextElementSibling.textContent = v + '%';
   });
 }
+function animateSockPull(dur = 2.0) {
+  if (S.foot === 'on') setFoot('socks', true);
+  $('wearStep').textContent = t('sockGrip');
+  S.sockL = 0; S.sockR = 0; syncSockSliders(); sockState();
+  sockAnim = { t: 0, dur };
+}
 document.querySelectorAll('[data-foot]').forEach(b => { b.onclick = () => setFoot(b.dataset.foot); });
 document.querySelectorAll('#pullBox input').forEach((inp, i) => {
   inp.oninput = () => {
@@ -1741,10 +2164,11 @@ document.querySelectorAll('#pullBox input').forEach((inp, i) => {
     inp.nextElementSibling.textContent = v + '%';
     if (i === 0) S.sockR = v; else S.sockL = v;
     if (v > 0 && S.foot === 'on') setFoot('socks', true);
+    sockAnim = null;
     sockState();
   };
 });
-$('pullAll').onclick = () => { S.sockL = 100; S.sockR = 100; syncSockSliders(); setFoot('off'); };
+$('pullAll').onclick = () => animateSockPull();
 
 const blindBand = new THREE.Mesh(new THREE.TorusGeometry(.1, .013, 8, 26, Math.PI),
   new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: .7 }));
@@ -1822,6 +2246,7 @@ $('resetStats').onclick = () => {
   $('all').classList.remove('running');
   $('all').querySelector('span').textContent = t('startAll');
   while (stains.children.length) stains.remove(stains.children[0]);
+  clearSteam();
   toast(t('resetToast'));
 };
 
