@@ -20,6 +20,9 @@
     background:rgba(20,21,23,.96); padding:32px; font-family:ui-monospace, monospace;
     font-size:13px; color:#ffb4b4; white-space:pre-wrap; line-height:1.5; }
   #bootErr.on { display:grid; }
+  #bootErr.soft { pointer-events:none; background:rgba(20,21,23,.55); align-items:end;
+    padding-bottom:80px; font-size:11px; }
+  #bootErr.soft .bx { max-width:640px; }
 
   .panel { position:fixed; background:var(--card); border:1px solid #26282c; border-radius:10px;
     color:var(--txt); box-shadow:0 6px 22px #0003; z-index:20; }
@@ -121,7 +124,6 @@
     color:#43464c; }
   #hud .pill b { color:#22242a; }
   #hud .pill.bad { background:#ffe0e2; border-color:#e8a4a9; color:#8c2630; }
-  #hud .pill.warn { background:#fff5d6; border-color:#e8cf8a; color:#8a6a1f; }
 
   #bubble { position:fixed; z-index:23; max-width:230px; padding:7px 11px; border-radius:10px;
     background:#fff; border:1px solid #cfd2d7; color:#2b2d31; font-size:11.5px; line-height:1.4;
@@ -157,7 +159,7 @@
 </head>
 <body data-booted="0">
 
-<div id="bootErr"></div>
+<div id="bootErr"><div class="bx" id="bootMsg"></div></div>
 <div id="stage"></div>
 
 <div id="hud">
@@ -275,21 +277,41 @@
 <script>
 (function(){
   var box = document.getElementById('bootErr');
-  function show(msg){
-    box.textContent = 'Fehler:\n' + msg;
+  var msg = document.getElementById('bootMsg');
+  var booted = false;
+
+  function full(text){
+    msg.textContent = 'Fehler:\n' + text;
+    box.classList.remove('soft');
     box.classList.add('on');
   }
+  function soft(text){
+    msg.textContent = text;
+    box.classList.add('soft');
+    box.classList.add('on');
+    clearTimeout(soft._h);
+    soft._h = setTimeout(function(){ box.classList.remove('on'); }, 9000);
+  }
+  function report(text){
+    if (booted) { console.warn(text); soft(text); }
+    else full(text);
+  }
+
   window.addEventListener('error', function(e){
-    show((e.message||'unbekannt') + '\n' + (e.filename||'') + ':' + (e.lineno||0));
+    report((e.message||'unbekannt') + '\n' + (e.filename||'') + ':' + (e.lineno||0));
   });
   window.addEventListener('unhandledrejection', function(e){
-    show('Promise: ' + ((e.reason && (e.reason.stack||e.reason.message)) || e.reason));
+    var r = e.reason;
+    report('Promise: ' + ((r && (r.stack || r.message)) || r));
+    try { e.preventDefault(); } catch (err) {}
   });
   setTimeout(function(){
-    if (document.body.dataset.booted !== '1' && !box.classList.contains('on')) {
-      show('Modul nicht gestartet (4s Timeout).');
+    if (document.body.dataset.booted !== '1') {
+      full('Modul nicht gestartet (4s Timeout).');
     }
   }, 4000);
+
+  window.__booted = function(){ booted = true; box.classList.remove('on'); };
 })();
 </script>
 
@@ -1384,11 +1406,8 @@ const FIG = { ok: false, cx: 0, cy: 0.82, cz: 0.1, h: 1.55, w: 0.5, d: 0.5 };
 
 const _sv = new THREE.Vector3();
 
-/* Vertex-Sampling: echte Silhouette, unabhängig von Bind-Pose */
 function meshSampleBounds(root) {
-  try {
-    root.updateMatrixWorld(true);
-  } catch (e) {}
+  try { root.updateMatrixWorld(true); } catch (e) {}
   const parts = [];
   root.traverse(o => {
     if (!o.isMesh || o.visible === false) return;
@@ -1415,7 +1434,8 @@ function meshSampleBounds(root) {
 }
 
 function safeBounds(root) {
-  return meshSampleBounds(root) || new THREE.Box3().setFromObject(root);
+  try { return meshSampleBounds(root) || new THREE.Box3().setFromObject(root); }
+  catch (e) { return new THREE.Box3(); }
 }
 
 function computeFig() {
@@ -1429,12 +1449,11 @@ function computeFig() {
   FIG.ok = true;
 }
 
-/* aufstehen, skalieren, zentrieren – jeder Schritt einzeln abgesichert */
 function alignFigure(root) {
   let bb = safeBounds(root);
   if (!bb || bb.isEmpty()) return;
 
-  let sz = bb.getSize(new THREE.Vector3());
+  const sz = bb.getSize(new THREE.Vector3());
   if (sz.y > 0.001 && (sz.x > sz.y * 1.2 || sz.z > sz.y * 1.2)) {
     root.rotation.x -= Math.PI / 2;
     bb = safeBounds(root);
@@ -1790,25 +1809,29 @@ function updateGearDynamic() {
 }
 
 /* ================================================================ Loader */
-function makeLoader(withDecoders) {
-  const l = new GLTFLoader();
-  if (!withDecoders) return l;
+const loader = new GLTFLoader();
+const plainLoader = new GLTFLoader();
+
+/* Decoder optional – Fehler dürfen den Ladevorgang nicht abbrechen */
+(async () => {
   try {
-    const draco = new DRACOLoader()
+    const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+    const d = new DRACOLoader()
       .setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
-    l.setDRACOLoader(draco);
-  } catch (e) { console.warn('draco', e); }
+    loader.setDRACOLoader(d);
+  } catch (e) { console.warn('draco aus', e); }
   try {
-    const ktx2 = new KTX2Loader()
+    const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
+    const k = new KTX2Loader()
       .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/')
       .detectSupport(renderer);
-    l.setKTX2Loader(ktx2);
-  } catch (e) { console.warn('ktx2', e); }
-  return l;
-}
-
-let loader = makeLoader(true);
-const plainLoader = makeLoader(false);
+    loader.setKTX2Loader(k);
+  } catch (e) { console.warn('ktx2 aus', e); }
+  try {
+    const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  } catch (e) { console.warn('meshopt aus', e); }
+})();
 
 const ORC_FILE = 'Orkstube%20(Copy)%202.txt';
 
@@ -1824,19 +1847,22 @@ async function loadOrc() {
   return await new Promise((res, rej) => loader.parse(buf.buffer, '', res, rej));
 }
 
-function tryLoad(l, name, ms) {
-  return new Promise(res => {
-    let done = false;
-    const finish = v => { if (!done) { done = true; res(v); } };
-    const guard = setTimeout(() => finish(null), ms);
-    try {
-      l.load(name,
-        g => { clearTimeout(guard); finish(g); },
-        e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
-        () => { clearTimeout(guard); finish(null); }
-      );
-    } catch (e) { clearTimeout(guard); finish(null); }
-  });
+function onProg(e) {
+  if (e && e.total) {
+    loadTotal = Math.max(loadTotal, e.loaded + e.total);
+    loadDone = e.loaded;
+    updateLoadTxt();
+  }
+}
+
+/* loadAsync: Ablehnungen landen zuverlässig im catch statt unhandled */
+async function tryLoad(l, name, ms) {
+  const work = (async () => {
+    try { return await l.loadAsync(name, onProg); }
+    catch (err) { console.warn('Laden fehlgeschlagen:', name, err && err.message); return null; }
+  })();
+  const guard = new Promise(r => setTimeout(() => r(null), ms));
+  return await Promise.race([work, guard]);
 }
 
 function collectRigs(root) {
@@ -1859,102 +1885,103 @@ function setLoadState(txt, bad) {
   el.classList.toggle('bad', !!bad);
 }
 
+function placeProxy() {
+  state.proxy = true;
+  const p = buildProxy();
+  figGroup.add(p);
+  p.updateMatrixWorld(true);
+  try { alignFigure(p); } catch (e) {}
+  updateSocks(); computeFig(); frameInstant('wide'); updateRigUI();
+  state.figure = p;
+}
+
 /* ================================================================ figure laden */
 async function loadFigure(name) {
   if (!name) return;
-  figGroup.clear();
-  undressFigure();
-  clearGear();
-  state.rigs = []; state.rig = null;
-  state.proxy = false; state.compromised = false;
-  state.profile = profileFor(name);
-  updateProfileUI();
-  setLoadState('lädt …', false);
-
-  let gltf = null;
-  if (name === '__orc__') {
-    try { gltf = await loadOrc(); toast(tr('orcOk')); }
-    catch (e) { toast(tr('orcMiss')); }
-  } else {
-    gltf = await tryLoad(loader, name, 12000);
-    if (!gltf) {
-      setLoadState('zweiter Versuch …', true);
-      gltf = await tryLoad(plainLoader, name, 12000);
-    }
-  }
-
-  if (!gltf) {
-    setLoadState('Laden fehlgeschlagen', true);
-    state.proxy = true;
-    const p = buildProxy();
-    figGroup.add(p);
-    p.updateMatrixWorld(true);
-    alignFigure(p);
-    updateSocks(); computeFig(); frameInstant('wide'); updateRigUI();
-    state.figure = p;
-    if (name !== '__orc__') toast(tr('figErr'));
-    return;
-  }
-
-  let root = null, rigs = [], primary = null;
   try {
-    root = gltf.scene;
+    figGroup.clear();
+    undressFigure();
+    clearGear();
+    state.rigs = []; state.rig = null;
+    state.proxy = false; state.compromised = false;
+    state.profile = profileFor(name);
+    updateProfileUI();
+    setLoadState('lädt …', false);
+
+    let gltf = null;
+    if (name === '__orc__') {
+      try { gltf = await loadOrc(); toast(tr('orcOk')); }
+      catch (e) { toast(tr('orcMiss')); }
+    } else {
+      gltf = await tryLoad(loader, name, 15000);
+      if (!gltf) {
+        setLoadState('zweiter Versuch …', true);
+        gltf = await tryLoad(plainLoader, name, 15000);
+      }
+    }
+
+    if (!gltf || !gltf.scene) {
+      setLoadState('Laden fehlgeschlagen', true);
+      placeProxy();
+      if (name !== '__orc__') toast(tr('figErr'));
+      return;
+    }
+
+    let root = gltf.scene, rigs = [], primary = null;
     root.traverse(o => {
       if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
     });
-    const found = collectRigs(root);
-    root = skClone(root);
-    if (found.primary && rigScore(found.primary) >= 10) {
-      const again = collectRigs(root);
-      rigs = again.rigs;
-      primary = again.primary;
-    } else {
+
+    try {
+      const found = collectRigs(root);
+      const cloned = skClone(root);
+      if (found.primary && rigScore(found.primary) >= 10) {
+        root = cloned;
+        const again = collectRigs(root);
+        rigs = again.rigs;
+        primary = again.primary;
+      } else {
+        root = cloned;
+        state.compromised = true;
+      }
+    } catch (e) {
+      console.warn('clone', e);
       rigs = [];
       state.compromised = true;
     }
-  } catch (e) {
-    console.warn('clone', e);
-    if (!root) {
-      setLoadState('Modell unbrauchbar', true);
-      state.proxy = true;
-      const p = buildProxy();
-      figGroup.add(p);
-      p.updateMatrixWorld(true);
-      alignFigure(p);
-      updateSocks(); computeFig(); frameInstant('wide'); updateRigUI();
-      state.figure = p;
-      return;
+
+    figGroup.clear();
+    figGroup.add(root);
+    root.updateMatrixWorld(true);
+    state.rigs = rigs;
+    state.rig = primary || rigs[0] || null;
+
+    try { alignFigure(root); } catch (e) { console.warn('align', e); }
+
+    if (state.rig) {
+      try {
+        capturePose(rigs);
+        const q = calibratePose();
+        if (q < 0.02) state.compromised = true;
+        regroundFigure(root);
+        scanCapabilities(rigs);
+        buildGear(state.rig);
+        dressFigure(root);
+      } catch (e) { console.warn('pose', e); }
     }
-    rigs = [];
+
+    updateSocks();
+    computeFig();
+    frameInstant('wide');
+    updateRigUI();
+    setLoadState(state.compromised ? 'ohne Pose' : 'ok', state.compromised);
+    state.figure = root;
+    if (state.compromised) toast(tr('compromised'));
+  } catch (e) {
+    console.warn('loadFigure', e);
+    setLoadState('Fehler beim Aufbau', true);
+    placeProxy();
   }
-
-  figGroup.clear();
-  figGroup.add(root);
-  root.updateMatrixWorld(true);
-  state.rigs = rigs;
-  state.rig = primary || rigs[0] || null;
-
-  try { alignFigure(root); } catch (e) { console.warn('align', e); }
-
-  if (state.rig) {
-    try {
-      capturePose(rigs);
-      const q = calibratePose();
-      if (q < 0.02) state.compromised = true;
-      regroundFigure(root);
-      scanCapabilities(rigs);
-      buildGear(state.rig);
-      dressFigure(root);
-    } catch (e) { console.warn('pose', e); }
-  }
-
-  updateSocks();
-  computeFig();
-  frameInstant('wide');
-  updateRigUI();
-  setLoadState(state.compromised ? 'ohne Pose' : 'ok', state.compromised);
-  state.figure = root;
-  if (state.compromised) toast(tr('compromised'));
 }
 
 /* ================================================================ tools */
@@ -2427,7 +2454,6 @@ function fitDist(h, fovDeg) {
   return (h / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
 }
 
-/* Station ist ~1,9 m breit/hoch – nie näher herangehen */
 function camPreset(kind) {
   const h = FIG.ok ? FIG.h : 1.55;
   const cx = FIG.ok ? FIG.cx : 0;
@@ -2802,12 +2828,15 @@ async function init() {
     updateDevBtn();
     updateRigUI();
 
+    document.body.dataset.booted = '1';
+    if (window.__booted) window.__booted();
+
     await loadFigure(state.figName);
 
-    document.body.dataset.booted = '1';
     animate();
   } catch (err) {
-    $('#bootErr').textContent = 'Init: ' + (err.stack || err.message || err);
+    $('#bootMsg').textContent = 'Init: ' + (err.stack || err.message || err);
+    $('#bootErr').classList.remove('soft');
     $('#bootErr').classList.add('on');
   }
 }
