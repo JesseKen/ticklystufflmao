@@ -121,6 +121,7 @@
     color:#43464c; }
   #hud .pill b { color:#22242a; }
   #hud .pill.bad { background:#ffe0e2; border-color:#e8a4a9; color:#8c2630; }
+  #hud .pill.warn { background:#fff5d6; border-color:#e8cf8a; color:#8a6a1f; }
 
   #bubble { position:fixed; z-index:23; max-width:230px; padding:7px 11px; border-radius:10px;
     background:#fff; border:1px solid #cfd2d7; color:#2b2d31; font-size:11.5px; line-height:1.4;
@@ -164,6 +165,7 @@
   <span class="pill">Lacher <b id="laughN">0</b></span>
   <span class="pill" id="stripTag">angezogen</span>
   <span class="pill" id="rigTag">Rig —</span>
+  <span class="pill" id="loadState">—</span>
 </div>
 
 <div class="panel" id="meters">
@@ -303,9 +305,6 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1383,11 +1382,13 @@ world.add(figGroup);
 const TARGET_H = 1.62;
 const FIG = { ok: false, cx: 0, cy: 0.82, cz: 0.1, h: 1.55, w: 0.5, d: 0.5 };
 
-/* Vertex-Sampling: echte Silhouette, auch bei skinned Meshes und ohne Pose */
 const _sv = new THREE.Vector3();
 
+/* Vertex-Sampling: echte Silhouette, unabhängig von Bind-Pose */
 function meshSampleBounds(root) {
-  root.updateMatrixWorld(true);
+  try {
+    root.updateMatrixWorld(true);
+  } catch (e) {}
   const parts = [];
   root.traverse(o => {
     if (!o.isMesh || o.visible === false) return;
@@ -1413,9 +1414,13 @@ function meshSampleBounds(root) {
   return out.isEmpty() ? null : out;
 }
 
+function safeBounds(root) {
+  return meshSampleBounds(root) || new THREE.Box3().setFromObject(root);
+}
+
 function computeFig() {
-  const bb = meshSampleBounds(figGroup);
-  if (!bb) { FIG.ok = false; return; }
+  const bb = safeBounds(figGroup);
+  if (!bb || bb.isEmpty()) { FIG.ok = false; return; }
   const sz = bb.getSize(new THREE.Vector3());
   const c = bb.getCenter(new THREE.Vector3());
   FIG.h = clamp(sz.y, 0.3, 3.2);
@@ -1424,50 +1429,45 @@ function computeFig() {
   FIG.ok = true;
 }
 
-/* 1) Orientierung 2) auf Zielhöhe skalieren 3) zentrieren/aufsetzen */
+/* aufstehen, skalieren, zentrieren – jeder Schritt einzeln abgesichert */
 function alignFigure(root) {
-  let bb = meshSampleBounds(root);
-  if (!bb) return;
+  let bb = safeBounds(root);
+  if (!bb || bb.isEmpty()) return;
 
   let sz = bb.getSize(new THREE.Vector3());
-  if (sz.x > sz.y * 1.2 || sz.z > sz.y * 1.2) {
+  if (sz.y > 0.001 && (sz.x > sz.y * 1.2 || sz.z > sz.y * 1.2)) {
     root.rotation.x -= Math.PI / 2;
-    root.updateMatrixWorld(true);
-    bb = meshSampleBounds(root);
-    if (!bb) return;
+    bb = safeBounds(root);
+    if (!bb || bb.isEmpty()) return;
   }
 
   for (let pass = 0; pass < 4; pass++) {
     const h = bb.max.y - bb.min.y;
     if (!(h > 0.001)) break;
     const k = TARGET_H / h;
-    if (Math.abs(k - 1) > 0.02) {
+    if (Math.abs(k - 1) > 0.02 && k > 1e-6 && k < 1e6) {
       root.scale.multiplyScalar(k);
-      root.updateMatrixWorld(true);
-      bb = meshSampleBounds(root);
-      if (!bb) return;
+      bb = safeBounds(root);
+      if (!bb || bb.isEmpty()) return;
       continue;
     }
     root.position.x -= (bb.min.x + bb.max.x) / 2;
     root.position.z += S.footZ - bb.max.z;
     root.position.y += (S.footY - 0.012) - bb.min.y;
-    root.updateMatrixWorld(true);
-    bb = meshSampleBounds(root);
-    if (!bb) return;
+    bb = safeBounds(root);
+    if (!bb || bb.isEmpty()) return;
     const cx = (bb.min.x + bb.max.x) / 2;
     const hh = bb.max.y - bb.min.y;
     if (Math.abs(cx) < 0.02 && Math.abs(hh - TARGET_H) < 0.15) break;
   }
 }
 
-/* nach dem Posen nur noch nachsetzen, nicht neu skalieren */
 function regroundFigure(root) {
-  const bb = meshSampleBounds(root);
-  if (!bb) return;
+  const bb = safeBounds(root);
+  if (!bb || bb.isEmpty()) return;
   root.position.x -= (bb.min.x + bb.max.x) / 2;
   root.position.z += S.footZ - bb.max.z;
   root.position.y += (S.footY - 0.012) - bb.min.y;
-  root.updateMatrixWorld(true);
 }
 
 function buildProxy() {
@@ -1547,19 +1547,22 @@ function undressFigure() {
 function dressFigure(root) {
   undressFigure();
   if (!root) return;
-  const meshes = [];
-  root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry) meshes.push(o); });
-  for (const o of meshes) {
-    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    const bb = o.geometry.boundingBox;
-    const yMin = bb.min.y, yMax = bb.max.y;
-    const h = Math.max(0.01, yMax - yMin);
-    const waist = yMin + h * 0.52;
-    const matT = clothMaterial(1, waist - 0.004, yMax + 0.01);
-    garments.push({ mesh: cloneSkinned(o, matT), mat: matT, part: 'top' });
-    const matB = clothMaterial(-1, yMin - 0.01, waist + 0.004);
-    garments.push({ mesh: cloneSkinned(o, matB), mat: matB, part: 'bottom' });
-  }
+  try {
+    const meshes = [];
+    root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry) meshes.push(o); });
+    for (const o of meshes) {
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const bb = o.geometry.boundingBox;
+      if (!bb) continue;
+      const yMin = bb.min.y, yMax = bb.max.y;
+      const h = Math.max(0.01, yMax - yMin);
+      const waist = yMin + h * 0.52;
+      const matT = clothMaterial(1, waist - 0.004, yMax + 0.01);
+      garments.push({ mesh: cloneSkinned(o, matT), mat: matT, part: 'top' });
+      const matB = clothMaterial(-1, yMin - 0.01, waist + 0.004);
+      garments.push({ mesh: cloneSkinned(o, matB), mat: matB, part: 'bottom' });
+    }
+  } catch (e) { console.warn('dress', e); }
 }
 
 function updateGarments(dt) {
@@ -1597,146 +1600,148 @@ function attachTo(bone, build) {
 function buildGear(rig) {
   clearGear();
   if (!rig) return;
-  const hips = findBone(rig, 'hips', '');
-  const chest = findBone(rig, 'chest', '') || findBone(rig, 'spine', '');
-  const neck = findBone(rig, 'neck', '');
-  const head = findBone(rig, 'head', '');
+  try {
+    const hips = findBone(rig, 'hips', '');
+    const chest = findBone(rig, 'chest', '') || findBone(rig, 'spine', '');
+    const neck = findBone(rig, 'neck', '');
+    const head = findBone(rig, 'head', '');
 
-  gear.hip = attachTo(hips, g => {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.011, 8, 26), latexRed);
-    band.rotation.x = Math.PI / 2; g.add(band);
-    for (const s of [-1, 1]) {
-      const v = new THREE.Mesh(GEO.box, latexRed);
-      v.scale.set(0.015, 0.11, 0.011);
-      v.position.set(s * 0.024, -0.055, 0.05);
-      v.rotation.z = s * 0.14; g.add(v);
-    }
-    const back = new THREE.Mesh(GEO.box, latexRed);
-    back.scale.set(0.013, 0.095, 0.01);
-    back.position.set(0, -0.048, -0.058); g.add(back);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.004, 6, 14), buckleMat);
-    ring.position.set(0, 0.012, 0.06); g.add(ring);
-  });
+    gear.hip = attachTo(hips, g => {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.011, 8, 26), latexRed);
+      band.rotation.x = Math.PI / 2; g.add(band);
+      for (const s of [-1, 1]) {
+        const v = new THREE.Mesh(GEO.box, latexRed);
+        v.scale.set(0.015, 0.11, 0.011);
+        v.position.set(s * 0.024, -0.055, 0.05);
+        v.rotation.z = s * 0.14; g.add(v);
+      }
+      const back = new THREE.Mesh(GEO.box, latexRed);
+      back.scale.set(0.013, 0.095, 0.01);
+      back.position.set(0, -0.048, -0.058); g.add(back);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.004, 6, 14), buckleMat);
+      ring.position.set(0, 0.012, 0.06); g.add(ring);
+    });
 
-  gear.chest = attachTo(chest, g => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 22), buckleMat);
-    ring.position.set(0, 0.02, 0.095); g.add(ring);
-    for (const s of [-1, 1]) {
-      const st = new THREE.Mesh(GEO.box, leatherMat);
-      st.scale.set(0.022, 0.19, 0.009);
-      st.position.set(s * 0.07, 0.095, 0.08);
-      st.rotation.z = s * 0.62; g.add(st);
-      const bk = new THREE.Mesh(GEO.box, buckleMat);
-      bk.scale.set(0.024, 0.018, 0.011);
-      bk.position.set(s * 0.12, 0.02, 0.085); g.add(bk);
-    }
-    const cross = new THREE.Mesh(GEO.box, leatherMat);
-    cross.scale.set(0.19, 0.018, 0.009);
-    cross.position.set(0, -0.055, 0.085); g.add(cross);
-  });
-
-  gear.collar = attachTo(neck, g => {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.01, 8, 20), leatherMat);
-    band.rotation.x = Math.PI / 2; g.add(band);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 14), buckleMat);
-    ring.position.set(0, -0.028, 0.046); g.add(ring);
-  });
-
-  if (head) {
-    gear.gag = attachTo(head, g => {
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 12), latexRed);
-      ball.position.set(0, -0.042, 0.078); g.add(ball);
+    gear.chest = attachTo(chest, g => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 22), buckleMat);
+      ring.position.set(0, 0.02, 0.095); g.add(ring);
       for (const s of [-1, 1]) {
         const st = new THREE.Mesh(GEO.box, leatherMat);
-        st.scale.set(0.1, 0.011, 0.007);
-        st.position.set(s * 0.05, -0.018, 0.055);
-        st.rotation.z = s * 0.5; g.add(st);
+        st.scale.set(0.022, 0.19, 0.009);
+        st.position.set(s * 0.07, 0.095, 0.08);
+        st.rotation.z = s * 0.62; g.add(st);
+        const bk = new THREE.Mesh(GEO.box, buckleMat);
+        bk.scale.set(0.024, 0.018, 0.011);
+        bk.position.set(s * 0.12, 0.02, 0.085); g.add(bk);
       }
+      const cross = new THREE.Mesh(GEO.box, leatherMat);
+      cross.scale.set(0.19, 0.018, 0.009);
+      cross.position.set(0, -0.055, 0.085); g.add(cross);
     });
-    gear.blind = attachTo(head, g => {
-      const bd = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.042, 0.018), latexMat);
-      bd.position.set(0, 0.042, 0.078); g.add(bd);
-      const st = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.006, 6, 20), latexMat);
-      st.rotation.y = Math.PI / 2;
-      st.position.set(0, 0.042, 0.008); g.add(st);
-    });
-  }
 
-  if (chest) {
+    gear.collar = attachTo(neck, g => {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.01, 8, 20), leatherMat);
+      band.rotation.x = Math.PI / 2; g.add(band);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 14), buckleMat);
+      ring.position.set(0, -0.028, 0.046); g.add(ring);
+    });
+
+    if (head) {
+      gear.gag = attachTo(head, g => {
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 12), latexRed);
+        ball.position.set(0, -0.042, 0.078); g.add(ball);
+        for (const s of [-1, 1]) {
+          const st = new THREE.Mesh(GEO.box, leatherMat);
+          st.scale.set(0.1, 0.011, 0.007);
+          st.position.set(s * 0.05, -0.018, 0.055);
+          st.rotation.z = s * 0.5; g.add(st);
+        }
+      });
+      gear.blind = attachTo(head, g => {
+        const bd = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.042, 0.018), latexMat);
+        bd.position.set(0, 0.042, 0.078); g.add(bd);
+        const st = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.006, 6, 20), latexMat);
+        st.rotation.y = Math.PI / 2;
+        st.position.set(0, 0.042, 0.008); g.add(st);
+      });
+    }
+
+    if (chest) {
+      for (const s of [-1, 1]) {
+        const c = attachTo(chest, g => {
+          const jw = new THREE.Mesh(GEO.box, buckleMat);
+          jw.scale.set(0.02, 0.015, 0.013);
+          jw.position.set(0, 0, 0.098); g.add(jw);
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.026, 6), steelMat);
+          pin.position.set(0, -0.016, 0.098); g.add(pin);
+          const chain = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.002, 4, 10), buckleMat);
+          chain.position.set(0, -0.032, 0.098); g.add(chain);
+        });
+        if (c) { c.position.x += s * 0.058; gear.clamps.push(c); }
+      }
+    }
+
+    for (const side of ['L', 'R']) {
+      const hand = findBone(rig, 'hand', side);
+      const ank = findBone(rig, 'ankle', side);
+      const th = findBone(rig, 'thigh', side);
+
+      if (hand) {
+        const c = attachTo(hand, g => {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 6, 16), leatherMat);
+          g.add(band);
+          const bk = new THREE.Mesh(GEO.box, buckleMat);
+          bk.scale.set(0.014, 0.014, 0.009);
+          bk.position.set(0, 0, 0.034); g.add(bk);
+        });
+        if (c) gear.wrists.push(c);
+      }
+      if (ank) {
+        const c = attachTo(ank, g => {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.008, 6, 16), leatherMat);
+          band.rotation.x = Math.PI / 2; g.add(band);
+          const bk = new THREE.Mesh(GEO.box, buckleMat);
+          bk.scale.set(0.016, 0.013, 0.009);
+          bk.position.set(0, 0.036, 0.018); g.add(bk);
+        });
+        if (c) gear.ankles.push(c);
+      }
+      if (th) {
+        const c = attachTo(th, g => {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.01, 6, 18), leatherMat);
+          band.rotation.x = Math.PI / 2; g.add(band);
+        });
+        if (c) gear.thighs.push(c);
+      }
+    }
+
+    gear.spreader = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 10), steelMat);
+    bar.rotation.z = Math.PI / 2;
+    gear.spreader.add(bar);
     for (const s of [-1, 1]) {
-      const c = attachTo(chest, g => {
-        const jw = new THREE.Mesh(GEO.box, buckleMat);
-        jw.scale.set(0.02, 0.015, 0.013);
-        jw.position.set(0, 0, 0.098); g.add(jw);
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.026, 6), steelMat);
-        pin.position.set(0, -0.016, 0.098); g.add(pin);
-        const chain = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.002, 4, 10), buckleMat);
-        chain.position.set(0, -0.032, 0.098); g.add(chain);
-      });
-      if (c) { c.position.x += s * 0.058; gear.clamps.push(c); }
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), buckleMat);
+      cap.position.x = s * 0.5;
+      gear.spreader.add(cap);
     }
-  }
+    world.add(gear.spreader);
 
-  for (const side of ['L', 'R']) {
-    const hand = findBone(rig, 'hand', side);
-    const ank = findBone(rig, 'ankle', side);
-    const th = findBone(rig, 'thigh', side);
+    const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    gear.leash = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x3a2426 }));
+    world.add(gear.leash);
 
-    if (hand) {
-      const c = attachTo(hand, g => {
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 6, 16), leatherMat);
-        g.add(band);
-        const bk = new THREE.Mesh(GEO.box, buckleMat);
-        bk.scale.set(0.014, 0.014, 0.009);
-        bk.position.set(0, 0, 0.034); g.add(bk);
-      });
-      if (c) gear.wrists.push(c);
-    }
-    if (ank) {
-      const c = attachTo(ank, g => {
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.008, 6, 16), leatherMat);
-        band.rotation.x = Math.PI / 2; g.add(band);
-        const bk = new THREE.Mesh(GEO.box, buckleMat);
-        bk.scale.set(0.016, 0.013, 0.009);
-        bk.position.set(0, 0.036, 0.018); g.add(bk);
-      });
-      if (c) gear.ankles.push(c);
-    }
-    if (th) {
-      const c = attachTo(th, g => {
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.057, 0.01, 6, 18), leatherMat);
-        band.rotation.x = Math.PI / 2; g.add(band);
-      });
-      if (c) gear.thighs.push(c);
-    }
-  }
+    gear.plug = new THREE.Group();
+    const pbase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.064, 0.018, 14), darkMat);
+    gear.plug.add(pbase);
+    const pstem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 10), steelMat);
+    pstem.position.y = 0.08; gear.plug.add(pstem);
+    const pplug = new THREE.Mesh(new THREE.SphereGeometry(0.027, 14, 12), latexRed);
+    pplug.position.y = 0.17; pplug.scale.set(1, 1.35, 1); gear.plug.add(pplug);
+    gear.plug.position.set(0, 0.2, 0.30);
+    world.add(gear.plug);
 
-  gear.spreader = new THREE.Group();
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 10), steelMat);
-  bar.rotation.z = Math.PI / 2;
-  gear.spreader.add(bar);
-  for (const s of [-1, 1]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), buckleMat);
-    cap.position.x = s * 0.5;
-    gear.spreader.add(cap);
-  }
-  world.add(gear.spreader);
-
-  const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  gear.leash = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x3a2426 }));
-  world.add(gear.leash);
-
-  gear.plug = new THREE.Group();
-  const pbase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.064, 0.018, 14), darkMat);
-  gear.plug.add(pbase);
-  const pstem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 10), steelMat);
-  pstem.position.y = 0.08; gear.plug.add(pstem);
-  const pplug = new THREE.Mesh(new THREE.SphereGeometry(0.027, 14, 12), latexRed);
-  pplug.position.y = 0.17; pplug.scale.set(1, 1.35, 1); gear.plug.add(pplug);
-  gear.plug.position.set(0, 0.2, 0.30);
-  world.add(gear.plug);
-
-  updateGearVisibility();
+    updateGearVisibility();
+  } catch (e) { console.warn('gear', e); }
 }
 
 function updateGearVisibility() {
@@ -1785,16 +1790,25 @@ function updateGearDynamic() {
 }
 
 /* ================================================================ Loader */
-const draco = new DRACOLoader()
-  .setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
-const ktx2 = new KTX2Loader()
-  .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/')
-  .detectSupport(renderer);
+function makeLoader(withDecoders) {
+  const l = new GLTFLoader();
+  if (!withDecoders) return l;
+  try {
+    const draco = new DRACOLoader()
+      .setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
+    l.setDRACOLoader(draco);
+  } catch (e) { console.warn('draco', e); }
+  try {
+    const ktx2 = new KTX2Loader()
+      .setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/')
+      .detectSupport(renderer);
+    l.setKTX2Loader(ktx2);
+  } catch (e) { console.warn('ktx2', e); }
+  return l;
+}
 
-const loader = new GLTFLoader();
-loader.setDRACOLoader(draco);
-loader.setKTX2Loader(ktx2);
-try { loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}
+let loader = makeLoader(true);
+const plainLoader = makeLoader(false);
 
 const ORC_FILE = 'Orkstube%20(Copy)%202.txt';
 
@@ -1808,6 +1822,21 @@ async function loadOrc() {
   const buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   return await new Promise((res, rej) => loader.parse(buf.buffer, '', res, rej));
+}
+
+function tryLoad(l, name, ms) {
+  return new Promise(res => {
+    let done = false;
+    const finish = v => { if (!done) { done = true; res(v); } };
+    const guard = setTimeout(() => finish(null), ms);
+    try {
+      l.load(name,
+        g => { clearTimeout(guard); finish(g); },
+        e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
+        () => { clearTimeout(guard); finish(null); }
+      );
+    } catch (e) { clearTimeout(guard); finish(null); }
+  });
 }
 
 function collectRigs(root) {
@@ -1824,6 +1853,13 @@ function collectRigs(root) {
   return { rigs, primary };
 }
 
+function setLoadState(txt, bad) {
+  const el = $('#loadState');
+  el.textContent = txt;
+  el.classList.toggle('bad', !!bad);
+}
+
+/* ================================================================ figure laden */
 async function loadFigure(name) {
   if (!name) return;
   figGroup.clear();
@@ -1833,87 +1869,92 @@ async function loadFigure(name) {
   state.proxy = false; state.compromised = false;
   state.profile = profileFor(name);
   updateProfileUI();
+  setLoadState('lädt …', false);
 
   let gltf = null;
   if (name === '__orc__') {
     try { gltf = await loadOrc(); toast(tr('orcOk')); }
     catch (e) { toast(tr('orcMiss')); }
   } else {
-    gltf = await new Promise(res => {
-      let done = false;
-      const finish = v => { if (!done) { done = true; res(v); } };
-      const guard = setTimeout(() => finish(null), 12000);
-      loader.load(name,
-        g => { clearTimeout(guard); finish(g); },
-        e => { if (e.total) { loadTotal = Math.max(loadTotal, e.loaded + e.total); loadDone = e.loaded; updateLoadTxt(); } },
-        () => { clearTimeout(guard); finish(null); }
-      );
-    }).catch(() => null);
+    gltf = await tryLoad(loader, name, 12000);
+    if (!gltf) {
+      setLoadState('zweiter Versuch …', true);
+      gltf = await tryLoad(plainLoader, name, 12000);
+    }
+  }
+
+  if (!gltf) {
+    setLoadState('Laden fehlgeschlagen', true);
+    state.proxy = true;
+    const p = buildProxy();
+    figGroup.add(p);
+    p.updateMatrixWorld(true);
+    alignFigure(p);
+    updateSocks(); computeFig(); frameInstant('wide'); updateRigUI();
+    state.figure = p;
+    if (name !== '__orc__') toast(tr('figErr'));
+    return;
   }
 
   let root = null, rigs = [], primary = null;
-  if (gltf) {
-    try {
-      root = gltf.scene;
-      root.traverse(o => {
-        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
-      });
-      const found = collectRigs(root);
-      if (found.primary && rigScore(found.primary) >= 10) {
-        root = skClone(root);
-        const again = collectRigs(root);
-        rigs = again.rigs;
-        primary = again.primary;
-      } else {
-        root = skClone(root);
-        rigs = [];
-        state.compromised = true;
-      }
-    } catch (e) { root = null; rigs = []; }
+  try {
+    root = gltf.scene;
+    root.traverse(o => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+    });
+    const found = collectRigs(root);
+    root = skClone(root);
+    if (found.primary && rigScore(found.primary) >= 10) {
+      const again = collectRigs(root);
+      rigs = again.rigs;
+      primary = again.primary;
+    } else {
+      rigs = [];
+      state.compromised = true;
+    }
+  } catch (e) {
+    console.warn('clone', e);
+    if (!root) {
+      setLoadState('Modell unbrauchbar', true);
+      state.proxy = true;
+      const p = buildProxy();
+      figGroup.add(p);
+      p.updateMatrixWorld(true);
+      alignFigure(p);
+      updateSocks(); computeFig(); frameInstant('wide'); updateRigUI();
+      state.figure = p;
+      return;
+    }
+    rigs = [];
   }
 
   figGroup.clear();
+  figGroup.add(root);
+  root.updateMatrixWorld(true);
+  state.rigs = rigs;
+  state.rig = primary || rigs[0] || null;
 
-  if (root) {
+  try { alignFigure(root); } catch (e) { console.warn('align', e); }
+
+  if (state.rig) {
     try {
-      figGroup.add(root);
-      root.updateMatrixWorld(true);
-      state.rigs = rigs;
-      state.rig = primary || rigs[0] || null;
-
-      alignFigure(root);
-
-      if (state.rig) {
-        capturePose(rigs);
-        const q = calibratePose();
-        if (q < 0.02) state.compromised = true;
-        regroundFigure(root);
-        scanCapabilities(rigs);
-        buildGear(state.rig);
-        dressFigure(root);
-      }
-
-      updateSocks();
-      computeFig();
-      frameInstant('wide');
-      updateRigUI();
-      state.figure = root;
-      if (state.compromised) toast(tr('compromised'));
-      return;
-    } catch (e) { console.warn(e); }
+      capturePose(rigs);
+      const q = calibratePose();
+      if (q < 0.02) state.compromised = true;
+      regroundFigure(root);
+      scanCapabilities(rigs);
+      buildGear(state.rig);
+      dressFigure(root);
+    } catch (e) { console.warn('pose', e); }
   }
 
-  state.proxy = true;
-  const p = buildProxy();
-  figGroup.add(p);
-  p.updateMatrixWorld(true);
-  alignFigure(p);
   updateSocks();
   computeFig();
   frameInstant('wide');
   updateRigUI();
-  state.figure = p;
-  if (name !== '__orc__') toast(tr('figErr'));
+  setLoadState(state.compromised ? 'ohne Pose' : 'ok', state.compromised);
+  state.figure = root;
+  if (state.compromised) toast(tr('compromised'));
 }
 
 /* ================================================================ tools */
@@ -2269,8 +2310,8 @@ function zoneAtPoint(p) {
       if (/spine|torso/.test(n)) return p.y > S.seatY + 0.14 ? 'side' : 'belly';
     }
   }
-  const bb = meshSampleBounds(figGroup);
-  if (!bb) return 'torso';
+  const bb = safeBounds(figGroup);
+  if (!bb || bb.isEmpty()) return 'torso';
   const rel = (p.y - bb.min.y) / Math.max(0.1, bb.max.y - bb.min.y);
   if (rel < 0.18) return 'sole';
   if (rel < 0.32) return 'calf';
@@ -2386,24 +2427,26 @@ function fitDist(h, fovDeg) {
   return (h / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
 }
 
+/* Station ist ~1,9 m breit/hoch – nie näher herangehen */
 function camPreset(kind) {
   const h = FIG.ok ? FIG.h : 1.55;
   const cx = FIG.ok ? FIG.cx : 0;
   const cy = FIG.ok ? FIG.cy : 0.82;
   const cz = FIG.ok ? FIG.cz : 0.1;
-  const d = fitDist(h, camera.fov);
+  const span = Math.max(h, 1.95);
+  const d = fitDist(span, camera.fov);
   switch (kind) {
-    case 'wide':   return { p: [cx + d * 0.42, cy + h * 0.14, cz + d * 0.86], t: [cx, cy, cz] };
-    case 'front':  return { p: [cx, cy + h * 0.05, cz + d * 0.74], t: [cx, cy, cz] };
-    case 'side':   return { p: [cx + d * 0.74, cy + h * 0.05, cz], t: [cx, cy, cz] };
-    case 'rear':   return { p: [cx, cy + h * 0.05, cz - d * 0.74], t: [cx, cy, cz] };
-    case 'face':   return { p: [cx, cy + h * 0.31, cz + d * 0.28], t: [cx, cy + h * 0.35, cz] };
-    case 'belly':  return { p: [cx, cy - h * 0.07, cz + d * 0.36], t: [cx, cy - h * 0.09, cz] };
-    case 'crotch': return { p: [cx + 0.11, cy - h * 0.21, cz + d * 0.30], t: [cx, cy - h * 0.23, cz] };
-    case 'feet':   return { p: [cx + 0.17, cy - h * 0.35, cz + d * 0.27], t: [cx, cy - h * 0.39, cz] };
-    case 'shoes':  return { p: [cx + 0.2, cy - h * 0.38, cz + d * 0.21], t: [cx, cy - h * 0.42, cz] };
-    case 'toes':   return { p: [cx + 0.09, cy - h * 0.41, cz + d * 0.15], t: [cx, cy - h * 0.44, cz] };
-    case 'top':    return { p: [cx, cy + d * 0.65, cz + 0.18], t: [cx, cy, cz] };
+    case 'wide':   return { p: [cx + d * 0.5, cy + h * 0.2, cz + d * 1.0], t: [cx, cy, cz] };
+    case 'front':  return { p: [cx, cy + h * 0.06, cz + d * 0.86], t: [cx, cy, cz] };
+    case 'side':   return { p: [cx + d * 0.86, cy + h * 0.06, cz], t: [cx, cy, cz] };
+    case 'rear':   return { p: [cx, cy + h * 0.06, cz - d * 0.86], t: [cx, cy, cz] };
+    case 'face':   return { p: [cx, cy + h * 0.31, cz + d * 0.34], t: [cx, cy + h * 0.35, cz] };
+    case 'belly':  return { p: [cx, cy - h * 0.07, cz + d * 0.44], t: [cx, cy - h * 0.09, cz] };
+    case 'crotch': return { p: [cx + 0.13, cy - h * 0.21, cz + d * 0.38], t: [cx, cy - h * 0.23, cz] };
+    case 'feet':   return { p: [cx + 0.2, cy - h * 0.35, cz + d * 0.34], t: [cx, cy - h * 0.39, cz] };
+    case 'shoes':  return { p: [cx + 0.24, cy - h * 0.38, cz + d * 0.27], t: [cx, cy - h * 0.42, cz] };
+    case 'toes':   return { p: [cx + 0.11, cy - h * 0.41, cz + d * 0.2], t: [cx, cy - h * 0.44, cz] };
+    case 'top':    return { p: [cx, cy + d * 0.8, cz + 0.2], t: [cx, cy, cz] };
   }
   return null;
 }
@@ -2529,7 +2572,7 @@ function animate() {
   updateBubble(dt);
 
   if ($('#dbg').classList.contains('on')) {
-    const b = meshSampleBounds(figGroup);
+    const b = safeBounds(figGroup);
     const sz = b ? b.getSize(new THREE.Vector3()) : new THREE.Vector3();
     $('#dbg').textContent =
       `fig=${state.figName}\nproxy=${state.proxy} comp=${state.compromised}\n` +
