@@ -6,79 +6,151 @@
 <title>Catcher</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; overflow:hidden; background:#0a0a0d; color:#efe6e2;
-    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#e9eaec; color:#2b2d31;
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; font-size:12px; }
   #stage { position:fixed; inset:0; }
   canvas { display:block; }
 
+  :root {
+    --card:#313338; --card2:#2a2c30; --line:#4a4d53; --txt:#e8e9ea; --dim:#a9acb2;
+    --yellow:#e9f24a; --red:#e14b5a; --amber:#e8a72a; --orange:#f2a06a;
+  }
+
   #bootErr { position:fixed; inset:0; display:none; place-items:center; z-index:99;
-    background:rgba(8,6,8,.96); padding:32px; font-family:ui-monospace, monospace;
+    background:rgba(20,21,23,.96); padding:32px; font-family:ui-monospace, monospace;
     font-size:13px; color:#ffb4b4; white-space:pre-wrap; line-height:1.5; }
   #bootErr.on { display:grid; }
 
-  #hud { position:fixed; top:0; left:0; right:0; height:64px; display:flex; align-items:center;
-    gap:12px; padding:0 16px; z-index:20; pointer-events:none;
-    background:linear-gradient(#0c0a0edd,#0c0a0e00); }
-  #hud .brand { font-weight:800; letter-spacing:.24em; font-size:11px; color:#e0505f; }
-  #hud .stack { flex:1; display:flex; flex-direction:column; gap:4px; max-width:340px; }
-  #hud .bar { height:5px; border-radius:3px; background:#1e1418; overflow:hidden; }
-  #hud .bar i { display:block; height:100%; width:0%; transition:width .2s; }
-  #hud .bar.ple i { background:linear-gradient(90deg,#7a2d3d,#d95a72,#ff9db0); }
-  #hud .bar.aro i { background:linear-gradient(90deg,#a8324a,#ff5470,#ffc4d0); }
-  #hud .bar.sta i { background:linear-gradient(90deg,#3f6d8f,#7fd1e8); }
-  #hud .meters { display:flex; gap:9px; font-size:11px; color:#a08a92; align-items:center; }
-  #hud .meters b { color:#f2dfe4; font-weight:600; }
-  #hud .laugh { font-size:11px; padding:3px 8px; border-radius:20px; background:#1c1116;
-    border:1px solid #3a222b; color:#e8a7b6; }
-  #hud button { pointer-events:auto; }
-  #zoneTag { font-size:11px; padding:3px 9px; border-radius:20px; background:#1c1116;
-    border:1px solid #3a222b; color:#e5b9c4; min-width:80px; text-align:center; }
-  #stripTag { font-size:10px; padding:3px 8px; border-radius:20px; background:#150d12;
-    border:1px solid #33222a; color:#c39aa6; }
+  .panel { position:fixed; background:var(--card); border:1px solid #26282c; border-radius:10px;
+    color:var(--txt); box-shadow:0 6px 22px #0003; z-index:20; }
+  .panel.hid, body.hideui .panel, body.hideui #camRow, body.hideui #toolRow,
+  body.hideui #utilBar, body.hideui #footRow { display:none !important; }
 
-  button { font:inherit; font-size:12px; padding:7px 12px; border-radius:8px; cursor:pointer;
-    border:1px solid #332630; background:#191218; color:#e8dde1; transition:.15s; }
-  button:hover { background:#241820; border-color:#4a3240; }
-  button.on { background:#3a1c26; border-color:#e0505f; color:#ffd8de; }
-  button.ghost { background:transparent; }
+  .sec { display:flex; align-items:center; gap:7px; padding:8px 11px; font-weight:600;
+    font-size:11.5px; letter-spacing:.02em; border-left:3px solid var(--yellow);
+    border-radius:9px 9px 0 0; background:var(--card2); cursor:pointer; user-select:none; }
+  .sec .ic { font-size:12px; opacity:.9; }
+  .sec .hatch { margin-left:auto; color:#6c6f76; letter-spacing:1px; font-size:10px; }
+  .sec .chev { color:#9a9da3; font-size:11px; transition:.15s; }
+  .sec.closed { border-radius:9px; }
+  .sec.closed .chev { transform:rotate(-90deg); }
+  .body { padding:10px 11px 12px; display:block; }
+  .body.off { display:none; }
 
-  #toolbar { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:20;
-    display:flex; gap:6px; padding:8px; border-radius:14px; background:#120d11ee;
-    border:1px solid #2c1f27; backdrop-filter:blur(8px); max-width:96vw; flex-wrap:wrap;
-    justify-content:center; }
-  #toolbar .tool { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:60px;
-    padding:8px 6px; border-radius:10px; border:1px solid transparent; background:#1a131a; cursor:pointer;
-    font-size:10px; color:#a2909a; user-select:none; }
-  #toolbar .tool .ic { font-size:17px; }
-  #toolbar .tool.on { border-color:#e0505f; background:#341a22; color:#ffd8de; }
-  #toolbar .tool.nsfw .ic { filter:drop-shadow(0 0 6px #ff5470aa); }
+  .row { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:11.5px; }
+  .row .lbl { flex:1; color:#d9dbde; }
+  .row .hint { color:#8c8f96; font-size:10px; }
 
-  #camBar { position:fixed; right:16px; bottom:16px; z-index:20; display:flex; flex-direction:column; gap:6px; }
-  #camBar button { width:98px; font-size:11px; }
+  .seg { display:flex; gap:3px; flex-wrap:wrap; }
+  .seg button { font:inherit; font-size:10.5px; padding:4px 8px; border-radius:5px; cursor:pointer;
+    border:1px solid #43464c; background:#3a3d43; color:#cfd1d5; }
+  .seg button:hover { background:#45484f; }
+  .seg button.on { background:var(--yellow); border-color:var(--yellow); color:#22242a; font-weight:600; }
 
-  #startWin, #settingsWin { position:fixed; inset:0; z-index:40; display:grid; place-items:center;
-    background:rgba(8,6,9,.9); backdrop-filter:blur(6px); }
-  #settingsWin { display:none; }
-  .card { width:min(660px,94vw); max-height:88vh; overflow:auto; background:#120d12;
-    border:1px solid #32222c; border-radius:16px; padding:22px; }
-  .card h2 { margin:0 0 4px; font-size:18px; color:#ffd8de; }
-  .card p.sub { margin:0 0 18px; font-size:12px; color:#a08a92; line-height:1.55; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
-  .figs { display:grid; grid-template-columns:repeat(auto-fill,minmax(126px,1fr)); gap:6px;
-    max-height:250px; overflow:auto; margin-bottom:16px; }
-  .figs button { text-align:left; font-size:11px; padding:8px; overflow:hidden; text-overflow:ellipsis; }
-  .figs button.sel { border-color:#e0505f; background:#3a1c26; }
-  .grp { font-size:10px; letter-spacing:.14em; color:#7a6270; margin:4px 0 6px; }
+  .sw { width:34px; height:18px; border-radius:9px; background:#4a4d53; position:relative;
+    cursor:pointer; flex:none; transition:.15s; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px;
+    border-radius:7px; background:#cfd1d5; transition:.15s; }
+  .sw.on { background:var(--yellow); }
+  .sw.on::after { left:18px; background:#26282c; }
 
-  #toast { position:fixed; left:50%; top:70px; transform:translate(-50%,-12px); z-index:60;
-    padding:9px 15px; border-radius:10px; background:#20141bee; border:1px solid #432c38;
-    font-size:12px; opacity:0; pointer-events:none; transition:.25s; }
+  #meters { top:12px; left:12px; width:330px; }
+  #meters .mrow { display:flex; align-items:center; gap:8px; padding:6px 11px 0; font-size:11.5px; }
+  #meters .mrow .nm { flex:none; width:64px; color:#d9dbde; }
+  #meters .mrow .val { color:#9a9da3; font-size:10px; width:78px; }
+  #meters .mrow .pct { font-weight:700; font-size:11px; }
+  #meters .bar { height:5px; border-radius:3px; background:#43464c; margin:4px 11px 2px; overflow:hidden; }
+  #meters .bar i { display:block; height:100%; width:0%; transition:width .15s; }
+  #meters .bar.ple i { background:var(--red); }
+  #meters .bar.urge i { background:var(--amber); }
+  #meters .mrow.ple .pct { color:var(--red); }
+  #meters .mrow.urge .pct { color:var(--amber); }
+  #meters .foot { display:flex; border-top:1px solid #43464c; margin-top:9px; }
+  #meters .foot button { flex:1; border:0; background:transparent; color:#cfd1d5; padding:8px;
+    font:inherit; font-size:11px; cursor:pointer; border-radius:0 0 9px 9px; }
+  #meters .foot button:hover { background:#3a3d43; }
+
+  #ctrl { top:150px; left:12px; width:330px; max-height:calc(100vh - 260px); overflow:auto; }
+  #ctrl .cta { width:100%; margin-top:8px; padding:10px; border-radius:7px; font:inherit;
+    font-size:11.5px; font-weight:600; cursor:pointer; border:1px solid #e08a52;
+    background:var(--orange); color:#2a1a10; }
+  #ctrl .cta.stop { background:#3a3d43; border-color:#4a4d53; color:#e8e9ea; }
+  #ctrl input[type=range] { width:100%; accent-color:var(--yellow); }
+
+  #clothes { top:12px; right:12px; width:320px; max-height:calc(100vh - 150px); overflow:auto; }
+  #clothes .figs { display:grid; grid-template-columns:1fr 1fr; gap:3px; max-height:150px; overflow:auto; }
+  #clothes .figs button { font:inherit; font-size:10.5px; padding:5px 6px; border-radius:5px;
+    border:1px solid #43464c; background:#3a3d43; color:#cfd1d5; cursor:pointer;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+  #clothes .figs button.on { background:var(--yellow); color:#22242a; border-color:var(--yellow); font-weight:600; }
+  .grp { font-size:9.5px; letter-spacing:.1em; color:#8c8f96; margin:7px 0 3px; }
+
+  #utilBar { position:fixed; top:12px; left:50%; transform:translateX(-50%); display:flex; gap:2px;
+    background:#2a2c30ee; border:1px solid #26282c; border-radius:8px; padding:4px; z-index:22; }
+  #utilBar button { font:inherit; font-size:11px; padding:5px 9px; border-radius:5px; cursor:pointer;
+    border:0; background:transparent; color:#cfd1d5; }
+  #utilBar button:hover { background:#3d4046; }
+  #utilBar button.on { background:var(--yellow); color:#22242a; font-weight:600; }
+
+  #toolRow { position:fixed; left:50%; bottom:58px; transform:translateX(-50%); z-index:22;
+    display:flex; gap:3px; padding:5px; border-radius:9px; background:#2a2c30f2; border:1px solid #26282c;
+    max-width:96vw; flex-wrap:wrap; justify-content:center; }
+  #toolRow button { font:inherit; font-size:10.5px; padding:5px 9px; border-radius:5px; cursor:pointer;
+    border:1px solid #43464c; background:#3a3d43; color:#cfd1d5; }
+  #toolRow button:hover { background:#45484f; }
+  #toolRow button.on { background:var(--yellow); border-color:var(--yellow); color:#22242a; font-weight:600; }
+  #toolRow button.nsfw { box-shadow:inset 0 0 0 1px #b98b3e55; }
+
+  #camRow { position:fixed; left:50%; bottom:12px; transform:translateX(-50%); z-index:22;
+    display:flex; gap:1px; padding:5px 7px; border-radius:9px; background:#2a2c30f2;
+    border:1px solid #26282c; max-width:96vw; flex-wrap:wrap; justify-content:center; }
+  #camRow button { font:inherit; font-size:11px; padding:5px 8px; border-radius:4px; cursor:pointer;
+    border:0; background:transparent; color:#cfd1d5; }
+  #camRow button:hover { background:#3d4046; }
+  #camRow button.on { color:var(--yellow); }
+  #camRow .div { width:1px; background:#4a4d53; margin:2px 3px; }
+
+  #footRow { position:fixed; left:12px; bottom:12px; display:flex; gap:6px; z-index:22; }
+  #footRow button { font:inherit; font-size:11px; padding:9px 16px; border-radius:7px; cursor:pointer;
+    border:1px solid #4a4d53; background:#2a2c30ee; color:#e8e9ea; font-weight:600; }
+  #footRow button.on { border-color:var(--yellow); color:var(--yellow); }
+
+  #hud { position:fixed; top:12px; left:352px; display:flex; gap:7px; align-items:center; z-index:21;
+    font-size:10.5px; color:#5b5e64; }
+  #hud .pill { background:#fff; border:1px solid #d3d5d9; border-radius:20px; padding:3px 9px;
+    color:#43464c; }
+  #hud .pill b { color:#22242a; }
+
+  #bubble { position:fixed; z-index:23; max-width:230px; padding:7px 11px; border-radius:10px;
+    background:#fff; border:1px solid #cfd2d7; color:#2b2d31; font-size:11.5px; line-height:1.4;
+    opacity:0; transform:translate(-50%,-100%) scale(.94); transition:.18s; pointer-events:none;
+    box-shadow:0 4px 14px #0002; }
+  #bubble.on { opacity:1; transform:translate(-50%,-100%) scale(1); }
+  #bubble::after { content:''; position:absolute; left:50%; bottom:-6px; margin-left:-6px;
+    border:6px solid transparent; border-top-color:#fff; border-bottom:0; }
+
+  #toast { position:fixed; left:50%; top:52px; transform:translate(-50%,-10px); z-index:60;
+    padding:8px 14px; border-radius:8px; background:#2a2c30f2; color:#e8e9ea; font-size:11.5px;
+    opacity:0; pointer-events:none; transition:.22s; }
   #toast.on { opacity:1; transform:translate(-50%,0); }
 
-  #dbg { position:fixed; left:12px; top:70px; z-index:30; display:none; font:11px/1.5 ui-monospace,monospace;
-    color:#9ff0c8; background:#0a0710cc; border:1px solid #251c26; border-radius:8px; padding:8px 10px;
-    max-height:60vh; overflow:auto; white-space:pre; }
+  #dbg { position:fixed; left:352px; top:44px; z-index:30; display:none;
+    font:10.5px/1.5 ui-monospace,monospace; color:#1f5f3f; background:#ffffffdd;
+    border:1px solid #d3d5d9; border-radius:8px; padding:8px 10px; max-height:56vh; overflow:auto;
+    white-space:pre; }
   #dbg.on { display:block; }
+
+  #startWin { position:fixed; inset:0; z-index:40; display:grid; place-items:center;
+    background:#e9eaecdd; backdrop-filter:blur(3px); }
+  .card { width:min(620px,94vw); max-height:88vh; overflow:auto; background:#fff;
+    border:1px solid #d3d5d9; border-radius:12px; padding:22px; color:#2b2d31; }
+  .card h2 { margin:0 0 4px; font-size:17px; }
+  .card p.sub { margin:0 0 16px; font-size:11.5px; color:#6b6e75; line-height:1.55; }
+  .card .row { gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .card button { font:inherit; font-size:11.5px; padding:7px 13px; border-radius:6px; cursor:pointer;
+    border:1px solid #cfd2d7; background:#f4f5f7; color:#2b2d31; }
+  .card button:hover { background:#e7e9ec; }
+  .card button.go { background:var(--yellow); border-color:#cfd63a; font-weight:700; }
 </style>
 </head>
 <body data-booted="0">
@@ -86,82 +158,115 @@
 <div id="bootErr"></div>
 <div id="stage"></div>
 
-<header id="hud">
-  <span class="brand">CATCHER</span>
-  <div class="stack">
-    <div class="bar ple"><i id="pleBar"></i></div>
-    <div class="bar aro"><i id="aroBar"></i></div>
-    <div class="bar sta"><i id="staBar" style="width:100%"></i></div>
+<div id="hud">
+  <span class="pill">Zone <b id="zoneTag">—</b></span>
+  <span class="pill">Lacher <b id="laughN">0</b></span>
+  <span class="pill" id="stripTag">angezogen</span>
+</div>
+
+<div class="panel" id="meters">
+  <div class="mrow ple"><span class="nm">&#9825; Lust</span><span class="val" id="pleVal">0.0 &middot; 0&times;</span><span class="pct" id="plePct">0%</span></div>
+  <div class="bar ple"><i id="pleBar"></i></div>
+  <div class="mrow urge"><span class="nm">&#128293; Reiz</span><span class="val" id="urgeVal">0.0 &middot; 0&times;</span><span class="pct" id="urgePct">0%</span></div>
+  <div class="bar urge"><i id="urgeBar"></i></div>
+  <div class="foot">
+    <button id="btnClean" data-t="clean">Ablegen</button>
+    <button id="btnReset" data-t="reset">Zurücksetzen</button>
   </div>
-  <span id="zoneTag">—</span>
-  <span id="stripTag">an</span>
-  <span class="laugh"><span id="laughN">0</span></span>
-  <div class="meters"><span id="stamTxt">100</span><span id="sockTxt">2/2</span><span id="shoeTxt">2/2</span></div>
-  <button id="btnSettings" data-t="settings">Einstellungen</button>
-  <button id="btnStop" data-t="stop" class="ghost">Stopp</button>
-</header>
-
-<div id="toolbar">
-  <div class="tool on" data-tool="kitzeln"><span class="ic">🪶</span><span data-t="tTickle">Kitzeln</span></div>
-  <div class="tool" data-tool="fingers"><span class="ic">✋</span><span data-t="tFingers">Finger</span></div>
-  <div class="tool" data-tool="stupsen"><span class="ic">👆</span><span data-t="tPoke">Stupsen</span></div>
-  <div class="tool" data-tool="ziehen"><span class="ic">🧲</span><span data-t="tPull">Ziehen</span></div>
-  <div class="tool" data-tool="brush"><span class="ic">🖌</span><span data-t="tBrush">Bürste</span></div>
-  <div class="tool" data-tool="ebrush"><span class="ic">⚡</span><span data-t="tEbrush">E-Brush</span></div>
-  <div class="tool" data-tool="oil"><span class="ic">🧴</span><span data-t="tOil">Öl</span></div>
-  <div class="tool nsfw" data-tool="vibro"><span class="ic">💜</span><span data-t="tVibro">Vibro</span></div>
-  <div class="tool nsfw" data-tool="zunge"><span class="ic">👅</span><span data-t="tTongue">Zunge</span></div>
 </div>
 
-<div id="camBar">
-  <button data-cam="front" data-t="camFront">Front</button>
-  <button data-cam="side" data-t="camSide">Seite</button>
-  <button data-cam="feet" data-t="camFeet">Füße</button>
-  <button data-cam="groin" data-t="camGroin">Schritt</button>
-  <button data-cam="free" data-t="camFree">Frei</button>
+<div id="dbg"></div>
+
+<div class="panel" id="ctrl">
+  <div class="sec" data-for="cBody"><span class="ic">&#128295;</span><span data-t="secTool">Reizen &amp; Werkzeug</span><span class="hatch">||||</span><span class="chev">&#9660;</span></div>
+  <div class="body" id="cBody">
+    <div class="row"><span class="lbl" data-t="tool">Werkzeug</span></div>
+    <div class="seg" id="toolSeg"></div>
+    <div class="row" style="margin-top:8px"><span class="lbl" data-t="zoneNow">Aktive Zone</span><span class="hint" id="zoneNow">Rumpf</span></div>
+
+    <div class="row"><span class="lbl" data-t="optSocks">Socken</span><span class="sw on" id="swSocks"></span></div>
+    <div class="row"><span class="lbl" data-t="optShoes">Schuhe</span><span class="sw on" id="swShoes"></span></div>
+    <div class="row"><span class="lbl" data-t="optCloth">Kleidung</span><span class="sw on" id="swCloth"></span></div>
+    <div class="row"><span class="lbl" data-t="optUnder">Wäsche</span><span class="sw on" id="swUnder"></span></div>
+
+    <div class="row"><span class="lbl" data-t="optMist">Schweiß &amp; Dampf</span>
+      <span class="seg" id="segMist">
+        <button data-mist="0" data-t="mistOff">Aus</button>
+        <button data-mist="1" class="on" data-t="mistGrad">Stufen</button>
+        <button data-mist="2" data-t="mistHeavy">Stark</button>
+      </span>
+    </div>
+
+    <div class="row"><span class="lbl" data-t="speed">Tempo</span><span class="hint" id="speedTxt">x1.0</span></div>
+    <input type="range" id="rngSpeed" min="0.4" max="2.4" step="0.1" value="1">
+    <div class="row"><span class="lbl" data-t="stamina">Ausdauer</span><span class="hint" id="stamTxt">100</span></div>
+
+    <button class="cta" id="btnDevices" data-t="startDev">Alle Geräte starten</button>
+  </div>
 </div>
+
+<div class="panel" id="clothes">
+  <div class="sec" data-for="clBody"><span class="ic">&#128090;</span><span data-t="secCloth">Kleidung &amp; Ausrüstung</span><span class="hatch">||||</span><span class="chev">&#9660;</span></div>
+  <div class="body" id="clBody">
+    <div class="row"><span class="lbl" data-t="footwear">Fußwerk</span>
+      <span class="seg" id="segFoot">
+        <button data-fw="shoe" data-t="fwShoe">Schuhe an</button>
+        <button data-fw="sock" class="on" data-t="fwSock">Socken</button>
+        <button data-fw="off" data-t="fwOff">Barfuß</button>
+      </span>
+    </div>
+    <div class="row"><span class="hint" id="footHint">Socken an &middot; Riemen fest</span></div>
+
+    <div class="row"><span class="lbl" data-t="gBlind">Augenbinde</span><span class="sw" id="swBlind"></span></div>
+    <div class="row"><span class="lbl" data-t="gGag">Knebel</span><span class="sw" id="swGag"></span></div>
+    <div class="row"><span class="lbl" data-t="gClamp">Klammern</span><span class="sw" id="swClamp"></span></div>
+    <div class="row"><span class="lbl" data-t="gCuff">Manschetten</span><span class="sw" id="swCuff"></span></div>
+    <div class="row"><span class="lbl" data-t="gSpread">Spreizstange</span><span class="sw" id="swSpread"></span></div>
+    <div class="row"><span class="lbl" data-t="gLeash">Leine</span><span class="sw" id="swLeash"></span></div>
+    <div class="row"><span class="lbl" data-t="gHarness">Geschirr &amp; Halsband</span><span class="sw on" id="swHarness"></span></div>
+    <div class="row"><span class="lbl" data-t="gPlug">Plug-Halter</span><span class="sw" id="swPlug"></span></div>
+
+    <div class="row"><span class="lbl" data-t="showBelly">Bauch zeigen</span><span class="sw" id="swBelly"></span></div>
+    <div class="row"><span class="lbl" data-t="exposeCrotch">Schritt frei</span><span class="sw" id="swCrotch"></span></div>
+
+    <div class="grp" data-t="figGroup">FIGUR</div>
+    <div class="figs" id="figList"></div>
+    <div class="grp" data-t="personaGrp">VERHALTEN</div>
+    <div class="row"><span class="hint" id="personaTxt">—</span></div>
+  </div>
+</div>
+
+<div id="utilBar">
+  <button id="btnLang">EN</button>
+  <button id="btnSound" class="on">&#128266;</button>
+  <button id="btnOrbit" class="on">Orbit</button>
+  <button id="btnFreeze">Einfrieren</button>
+  <button id="btnHide">UI aus</button>
+  <button id="btnDbg">Debug</button>
+</div>
+
+<div id="toolRow"></div>
+<div id="camRow"></div>
+
+<div id="footRow">
+  <button id="btnAuto" data-t="auto">Autopilot</button>
+  <button id="btnStripAll" data-t="stripAll">Alles ausziehen</button>
+</div>
+
+<div id="bubble"></div>
+<div id="toast"></div>
 
 <div id="startWin">
   <div class="card">
     <h2 data-t="title">Catcher</h2>
-    <p class="sub" data-t="intro">Figur wählen, Start drücken. Die Greiferarme ziehen erst Schuhe, Socken und Kleidung ab, dann übernehmen Tentakel und Werkzeuge. Reize die markierte Zone – je empfindlicher, desto schneller steigt die Erregung.</p>
+    <p class="sub" data-t="intro">Figur wählen und starten. Die Greiferarme ziehen erst Schuhe, Socken und Kleidung ab, dann übernehmen Tentakel und Werkzeuge. Jede Figur hat ein eigenes Verhalten – manche halten lange durch, andere brechen früh.</p>
     <div class="row">
-      <button id="btnStart" data-t="start">Start</button>
-      <button id="btnLang">EN</button>
-      <button id="btnDbg" class="ghost">Debug</button>
+      <button id="btnStart" class="go" data-t="start">Start</button>
     </div>
-    <div class="figs" id="figList"></div>
-    <p class="sub" id="loadTxt">0.0 / 0.0 MB</p>
+    <div class="figs" id="figList2" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;max-height:250px;overflow:auto"></div>
+    <p class="sub" id="loadTxt" style="margin-top:12px">0.0 / 0.0 MB</p>
   </div>
 </div>
-
-<div id="settingsWin">
-  <div class="card">
-    <h2 data-t="settings">Einstellungen</h2>
-    <div class="row">
-      <button id="btnMist" class="on" data-t="mist">Dampf</button>
-      <button id="btnSocks" class="on" data-t="socks">Socken</button>
-      <button id="btnShoes" class="on" data-t="shoes">Schuhe</button>
-      <button id="btnCloth" class="on" data-t="cloth">Kleidung</button>
-      <button id="btnUnder" class="on" data-t="under">Wäsche</button>
-      <button id="btnGear" class="on" data-t="gear">Geschirr</button>
-      <button id="btnAuto" data-t="auto">Autopilot</button>
-      <button id="btnSpeed" data-t="speed">Tempo</button>
-      <button id="btnSound" class="on" data-t="sound">Ton</button>
-    </div>
-    <div class="row">
-      <button id="btnStripAll" data-t="stripAll">Alles ausziehen</button>
-      <button id="btnDress" data-t="dressAll">Wieder anziehen</button>
-    </div>
-    <p class="sub" data-t="hintZones">Zonen: Zehen, Sohlen, Schritt und Brustwarzen reagieren am stärksten. Achseln und Ohren am schnellsten.</p>
-    <div class="grp" data-t="figGroup">FIGUR</div>
-    <div class="figs" id="figList2"></div>
-    <div class="row"><button id="btnClose" data-t="close">Schließen</button></div>
-  </div>
-</div>
-
-<div id="toast"></div>
-<div id="dbg"></div>
 
 <script>
 (function(){
@@ -192,7 +297,6 @@
 </script>
 
 <script>
-/* createImageBitmap-Pfad abschalten, sonst scheitern GLTFLoader/Texture-Uploads */
 self.createImageBitmap = undefined;
 </script>
 
@@ -215,35 +319,51 @@ const now   = () => performance.now() / 1000;
 const LANG = {
   de: {
     title:'Catcher',
-    intro:'Figur wählen, Start drücken. Die Greiferarme ziehen erst Schuhe, Socken und Kleidung ab, dann übernehmen Tentakel und Werkzeuge. Reize die markierte Zone – je empfindlicher, desto schneller steigt die Erregung.',
-    start:'Start', settings:'Einstellungen', stop:'Stopp', mist:'Dampf', socks:'Socken', shoes:'Schuhe',
-    cloth:'Kleidung', under:'Wäsche', gear:'Geschirr',
-    auto:'Autopilot', speed:'Tempo', sound:'Ton', close:'Schließen', figGroup:'FIGUR',
-    stripAll:'Alles ausziehen', dressAll:'Wieder anziehen',
-    hintZones:'Zonen: Zehen, Sohlen, Schritt und Brustwarzen reagieren am stärksten. Achseln und Ohren am schnellsten.',
-    tTickle:'Kitzeln', tFingers:'Finger', tPoke:'Stupsen', tPull:'Ziehen',
-    tBrush:'Bürste', tEbrush:'E-Brush', tOil:'Öl', tVibro:'Vibro', tTongue:'Zunge',
-    camFront:'Front', camSide:'Seite', camFeet:'Füße', camGroin:'Schritt', camFree:'Frei',
-    started:'Läuft', stopped:'Gestoppt', socksDone:'Socken weg', shoesDone:'Schuhe weg',
+    intro:'Figur wählen und starten. Die Greiferarme ziehen erst Schuhe, Socken und Kleidung ab, dann übernehmen Tentakel und Werkzeuge. Jede Figur hat ein eigenes Verhalten – manche halten lange durch, andere brechen früh.',
+    start:'Start', secTool:'Reizen & Werkzeug', secCloth:'Kleidung & Ausrüstung',
+    clean:'Ablegen', reset:'Zurücksetzen', tool:'Werkzeug', zoneNow:'Aktive Zone',
+    optSocks:'Socken', optShoes:'Schuhe', optCloth:'Kleidung', optUnder:'Wäsche',
+    optMist:'Schweiß & Dampf', mistOff:'Aus', mistGrad:'Stufen', mistHeavy:'Stark',
+    speed:'Tempo', stamina:'Ausdauer', startDev:'Alle Geräte starten', stopDev:'Alle Geräte stoppen',
+    footwear:'Fußwerk', fwShoe:'Schuhe an', fwSock:'Socken', fwOff:'Barfuß',
+    gBlind:'Augenbinde', gGag:'Knebel', gClamp:'Klammern', gCuff:'Manschetten',
+    gSpread:'Spreizstange', gLeash:'Leine', gHarness:'Geschirr & Halsband', gPlug:'Plug-Halter',
+    showBelly:'Bauch zeigen', exposeCrotch:'Schritt frei', figGroup:'FIGUR', personaGrp:'VERHALTEN',
+    auto:'Autopilot', stripAll:'Alles ausziehen',
+    camWide:'Weit', camFront:'Front', camSide:'Seite', camRear:'Hinten', camFace:'Gesicht',
+    camBelly:'Bauch', camCrotch:'Schritt', camFeet:'Füße', camShoes:'Schuhe', camToes:'Zehen', camTop:'Oben',
+    tKitzeln:'Kitzeln', tFingers:'Finger', tStupsen:'Stupsen', tZiehen:'Ziehen',
+    tBrush:'Bürste', tEbrush:'E-Brush', tOil:'Öl', tVibro:'Vibro', tZunge:'Zunge',
+    started:'Geräte laufen', stopped:'Gestoppt', socksDone:'Socken weg', shoesDone:'Schuhe weg',
     topOff:'Oben frei', bottomOff:'Unten frei', allOff:'Komplett frei',
     figErr:'Figur fehlerhaft', overstim:'Überreizt', calm:'Erholt sich', climax:'Höhepunkt',
-    orcMiss:'Orkstube-Datei nicht gefunden', orcOk:'Orkstube geladen'
+    orcMiss:'Orkstube-Datei fehlt', orcOk:'Orkstube geladen', frozen:'Eingefroren', thawed:'Läuft',
+    socksOnHint:'Socken an · Riemen fest', shoesOnHint:'Schuhe an · Riemen fest', bareHint:'Barfuß · Riemen fest',
+    loaded:'Figur geladen'
   },
   en: {
     title:'Catcher',
-    intro:'Pick a figure and press start. The gripper arms pull shoes, socks and clothing first, then tentacles and tools take over. Tease the marked zone – the more sensitive it is, the faster arousal climbs.',
-    start:'Start', settings:'Settings', stop:'Stop', mist:'Mist', socks:'Socks', shoes:'Shoes',
-    cloth:'Clothing', under:'Underwear', gear:'Harness',
-    auto:'Autopilot', speed:'Speed', sound:'Sound', close:'Close', figGroup:'FIGURE',
-    stripAll:'Strip all', dressAll:'Dress again',
-    hintZones:'Zones: toes, soles, groin and nipples react hardest. Armpits and ears fastest.',
-    tTickle:'Tickle', tFingers:'Fingers', tPoke:'Poke', tPull:'Pull',
-    tBrush:'Brush', tEbrush:'E-Brush', tOil:'Oil', tVibro:'Vibro', tTongue:'Tongue',
-    camFront:'Front', camSide:'Side', camFeet:'Feet', camGroin:'Groin', camFree:'Free',
-    started:'Running', stopped:'Stopped', socksDone:'Socks off', shoesDone:'Shoes off',
+    intro:'Pick a figure and start. The gripper arms pull shoes, socks and clothing first, then tentacles and tools take over. Every figure has its own behaviour – some hold out long, others break early.',
+    start:'Start', secTool:'Tease & tool', secCloth:'Clothing & gear',
+    clean:'Put away', reset:'Reset', tool:'Tool', zoneNow:'Active zone',
+    optSocks:'Socks', optShoes:'Shoes', optCloth:'Clothing', optUnder:'Underwear',
+    optMist:'Sweat & mist', mistOff:'Off', mistGrad:'Gradual', mistHeavy:'Heavy',
+    speed:'Speed', stamina:'Stamina', startDev:'Start all devices', stopDev:'Stop all devices',
+    footwear:'Footwear', fwShoe:'Shoes on', fwSock:'Socks', fwOff:'Barefoot',
+    gBlind:'Blindfold', gGag:'Gag', gClamp:'Clamps', gCuff:'Cuffs',
+    gSpread:'Spreader bar', gLeash:'Leash', gHarness:'Harness & collar', gPlug:'Plug stand',
+    showBelly:'Show belly', exposeCrotch:'Expose crotch', figGroup:'FIGURE', personaGrp:'BEHAVIOUR',
+    auto:'Autopilot', stripAll:'Strip all',
+    camWide:'Wide', camFront:'Front', camSide:'Side', camRear:'Rear', camFace:'Face',
+    camBelly:'Belly', camCrotch:'Crotch', camFeet:'Feet', camShoes:'Shoes', camToes:'Toes', camTop:'Top',
+    tKitzeln:'Tickle', tFingers:'Fingers', tStupsen:'Poke', tZiehen:'Pull',
+    tBrush:'Brush', tEbrush:'E-Brush', tOil:'Oil', tVibro:'Vibro', tZunge:'Tongue',
+    started:'Devices running', stopped:'Stopped', socksDone:'Socks off', shoesDone:'Shoes off',
     topOff:'Top off', bottomOff:'Bottom off', allOff:'Fully exposed',
     figErr:'Figure faulty', overstim:'Overstimulated', calm:'Recovering', climax:'Climax',
-    orcMiss:'Orkstube file not found', orcOk:'Orkstube loaded'
+    orcMiss:'Orkstube file missing', orcOk:'Orkstube loaded', frozen:'Frozen', thawed:'Running',
+    socksOnHint:'Socks on · straps fastened', shoesOnHint:'Shoes on · straps fastened', bareHint:'Barefoot · straps fastened',
+    loaded:'Figure loaded'
   }
 };
 let lang = localStorage.getItem('catcher_lang') || 'de';
@@ -252,13 +372,17 @@ function applyLang() {
   $$('[data-t]').forEach(el => el.textContent = tr(el.dataset.t));
   document.documentElement.lang = lang;
   $('#btnLang').textContent = lang === 'de' ? 'EN' : 'DE';
+  buildToolRow();
+  buildCamRow();
+  updateFootHint();
+  updateDevBtn();
 }
 function toast(msg) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('on');
   clearTimeout(toast._h);
-  toast._h = setTimeout(() => el.classList.remove('on'), 1900);
+  toast._h = setTimeout(() => el.classList.remove('on'), 1800);
 }
 
 /* ================================================================ data */
@@ -283,7 +407,6 @@ const FIGURES = [
   { f: 'rckke_toy_bonnie_clothes.glb', n: 'Bonnie', g: 'Sonstige' }
 ];
 
-/* Empfindlichkeit: Fetisch-Zonen oben, Steigerung 1.0 – 3.2 */
 const ZONES = {
   toe:        { label:'Zehen',      mult: 3.1, react: ['squeal','kick','jolt'] },
   sole:       { label:'Sohle',      mult: 2.9, react: ['squeal','curl','kick','shiver'] },
@@ -305,7 +428,7 @@ const ZONES = {
   torso:      { label:'Rumpf',      mult: 1.2, react: ['giggle'] }
 };
 
-/* Werkzeug-Multiplikatoren + Zonen-Bonus */
+const TOOLS = ['kitzeln','fingers','stupsen','ziehen','brush','ebrush','oil','vibro','zunge'];
 const TOOL = {
   kitzeln: { mult: 1.15, boost: ['sole','toe','armpit','ear','neck'], boostK: 1.7 },
   fingers: { mult: 1.0,  boost: [], boostK: 1 },
@@ -313,19 +436,71 @@ const TOOL = {
   ziehen:  { mult: 0.7,  boost: [], boostK: 1 },
   brush:   { mult: 1.3,  boost: ['sole','innerThigh'], boostK: 1.4 },
   ebrush:  { mult: 1.7,  boost: ['sole','toe','groin'], boostK: 1.5 },
-  oil:     { mult: 0.65, boost: ['innerThigh','belly'], boostK: 1.3, slick: true },
-  vibro:   { mult: 1.2,  boost: ['groin','nipple','innerThigh'], boostK: 2.0, hold: true },
+  oil:     { mult: 0.65, boost: ['innerThigh','belly'], boostK: 1.3 },
+  vibro:   { mult: 1.2,  boost: ['groin','nipple','innerThigh'], boostK: 2.0 },
   zunge:   { mult: 1.45, boost: ['groin','nipple','neck','toe'], boostK: 1.9 }
+};
+
+/* Persönlichkeiten: Reizbarkeit, Toleranz, Erregung, Widerstand, Stimme */
+const PERSONAS = {
+  'komano.glb':   { tick:1.40, tol:0.72, aro:1.35, struggle:0.72, voice:'bratty', tag:'reizbar · stolz' },
+  'Xiao_GooEngine16.glb': { tick:1.30, tol:0.85, aro:1.20, struggle:0.80, voice:'stoic', tag:'wortkarg · zäh' },
+  'Wise_Swimwear_Outfit_SegsUltimate_4.4.glb': { tick:1.15, tol:1.05, aro:1.10, struggle:0.45, voice:'soft', tag:'gelassen · weich' },
+  'Gorou_UrNPi9O.glb': { tick:1.55, tol:0.70, aro:1.25, struggle:0.60, voice:'giggly', tag:'sehr kitzelig' },
+  'Itto_v-1.glb': { tick:0.85, tol:1.45, aro:0.90, struggle:0.85, voice:'loud', tag:'laut · stolz' },
+  'Sunspot_NSFW_V2.glb': { tick:1.20, tol:0.95, aro:1.30, struggle:0.50, voice:'husky', tag:'gierig' },
+  '__orc__': { tick:0.90, tol:1.40, aro:0.95, struggle:0.85, voice:'growly', tag:'hart · knurrig' },
+  'TrollM_v1.0.glb': { tick:1.05, tol:1.20, aro:0.95, struggle:0.75, voice:'growly', tag:'zäh · grummelig' },
+  'rckke_toy_bonnie_clothes.glb': { tick:1.45, tol:0.80, aro:1.20, struggle:0.35, voice:'shy', tag:'schüchtern' }
+};
+function personaFor(f) {
+  if (PERSONAS[f]) return PERSONAS[f];
+  const fig = FIGURES.find(x => x.f === f);
+  const g = fig ? fig.g : '';
+  if (g === 'Warcraft') return { tick:0.9, tol:1.35, aro:0.9, struggle:0.8, voice:'growly', tag:'hart' };
+  if (g === 'ZZZ') return { tick:1.2, tol:0.95, aro:1.15, struggle:0.6, voice:'bratty', tag:'reizbar' };
+  if (g === 'Fantasy') return { tick:1.1, tol:1.0, aro:1.0, struggle:0.55, voice:'soft', tag:'ruhig' };
+  return { tick:1.1, tol:1.0, aro:1.05, struggle:0.6, voice:'shy', tag:'zurückhaltend' };
+}
+
+const LINES = {
+  resist: {
+    de: ['Ngh! Nicht so fest …', 'Ich halt das aus.', 'Das kitzelt doch gar nicht.', 'Warte … kurz warten!'],
+    en: ['Ngh! Not so hard …', 'I can take this.', "That doesn't even tickle.", 'Wait … just wait!']
+  },
+  taunt: {
+    de: ['Das ist alles?', 'Du kannst mehr.', 'Enttäuschend.', 'Hm. Weiter.'],
+    en: ["That's all?", 'You can do more.', 'Disappointing.', 'Hm. Go on.']
+  },
+  endure: {
+    de: ['…', 'Mhn.', 'Okay. Okay.', 'Ich … atme.'],
+    en: ['…', 'Mhn.', 'Okay. Okay.', 'I … breathe.']
+  },
+  giggle: {
+    de: ['Hi-hi!', 'Nein, hör auf!', 'Das kitzelt!', 'Ahaha – nicht!'],
+    en: ['Hi-hi!', 'No, stop it!', "That tickles!", 'Ahaha – not there!']
+  },
+  beg: {
+    de: ['Bitte … bitte mehr.', 'Nicht aufhören.', 'Bitte weitermachen.', 'Ich kann nicht mehr …'],
+    en: ['Please … more.', "Don't stop.", 'Please keep going.', "I can't take it …"]
+  },
+  break: {
+    de: ['AH! Da – genau da!', 'Zu viel! Zu viel!', 'Ich geb auf, ich geb auf!', 'Bitte – ah!'],
+    en: ['AH! There – right there!', 'Too much! Too much!', 'I give up, I give up!', 'Please – ah!']
+  }
 };
 
 /* ================================================================ state */
 const state = {
-  running: false, auto: false, sound: true,
+  running: false, auto: false, sound: true, frozen: false,
   pleasure: 0, stamina: 1, arousal: 0, overstim: 0, refract: 0, laughs: 0,
-  mist: true, socksOn: true, shoesOn: true, clothOn: true, underOn: true, gearOn: true,
-  topOn: true, bottomOn: true, speed: 1,
+  pleCount: 0, urgeCount: 0,
+  mist: 1, socksOn: true, shoesOn: true, clothOn: true, underOn: true,
+  topOn: true, bottomOn: true, speed: 1, orbit: true,
+  blind: false, gag: false, clamp: false, cuff: false, spread: false, leash: false,
+  harness: true, plug: false, belly: false, crotch: false,
   tool: 'kitzeln', zone: 'torso',
-  figure: null, rig: null, proxy: false,
+  figure: null, rig: null, proxy: false, persona: personaFor('komano.glb'),
   sockLeft: 2, shoeLeft: 2,
   figName: new URLSearchParams(location.search).get('fig')
         || localStorage.getItem('catcher_fig') || FIGURES[1].f
@@ -339,87 +514,90 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.0;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x14100f);
-scene.fog = new THREE.Fog(0x14100f, 7.5, 18);
+scene.background = new THREE.Color(0xe9eaec);
+scene.fog = new THREE.Fog(0xe9eaec, 9, 22);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
 
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 60);
-camera.position.set(1.5, 1.35, 2.7);
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.04, 60);
+camera.position.set(1.6, 1.4, 3.0);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0.8, 0.1);
+controls.target.set(0, 0.85, 0.1);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 0.6;
-controls.maxDistance = 7;
-controls.maxPolarAngle = Math.PI * 0.56;
+controls.minDistance = 0.3;
+controls.maxDistance = 9;
+controls.maxPolarAngle = Math.PI * 0.57;
 controls.update();
 
-/* ================================================================ lights */
-scene.add(new THREE.HemisphereLight(0xffe6d8, 0x1d1518, 0.72));
+/* ================================================================ lights (helles Studio) */
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfd3d8, 1.55));
 
-const keyLight = new THREE.DirectionalLight(0xffd9c0, 2.3);
-keyLight.position.set(2.4, 4.2, 3.0);
+const keyLight = new THREE.DirectionalLight(0xfff4ea, 2.0);
+keyLight.position.set(2.6, 4.4, 3.2);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
 keyLight.shadow.camera.near = 0.5;
 keyLight.shadow.camera.far = 16;
 keyLight.shadow.camera.left = -3; keyLight.shadow.camera.right = 3;
 keyLight.shadow.camera.top = 4;   keyLight.shadow.camera.bottom = -1;
-keyLight.shadow.bias = -0.0009;
+keyLight.shadow.bias = -0.0008;
 scene.add(keyLight);
 
-const fillLight = new THREE.DirectionalLight(0xff9fb4, 0.85);
-fillLight.position.set(-3.2, 2.2, 1.8);
+const fillLight = new THREE.DirectionalLight(0xdfe8ff, 0.85);
+fillLight.position.set(-3.4, 2.2, 2.0);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight(0xffb27a, 1.35);
-rimLight.position.set(-1.2, 2.6, -3.4);
+const rimLight = new THREE.DirectionalLight(0xffd9bd, 1.0);
+rimLight.position.set(-1.0, 2.8, -3.6);
 scene.add(rimLight);
 
 /* ================================================================ materials */
-const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1c1618, roughness: 0.62, metalness: 0.45, envMapIntensity: 1.0 });
-const padMat    = new THREE.MeshStandardMaterial({ color: 0x2e2226, roughness: 0.9, metalness: 0.06 });
-const steelMat  = new THREE.MeshStandardMaterial({ color: 0xc7ccd4, roughness: 0.22, metalness: 0.95, envMapIntensity: 1.5 });
-const redMat    = new THREE.MeshStandardMaterial({ color: 0xa82433, roughness: 0.4, metalness: 0.35, envMapIntensity: 1.2 });
-const ledMat    = new THREE.MeshStandardMaterial({ color: 0xff7d92, emissive: 0xd93a55, emissiveIntensity: 2.6 });
-const rubberMat = new THREE.MeshStandardMaterial({ color: 0x120f11, roughness: 0.95, metalness: 0.02 });
-const strapMat  = new THREE.MeshStandardMaterial({ color: 0x2a1a1e, roughness: 0.8 });
-const sockMat   = new THREE.MeshStandardMaterial({ color: 0xe8dfd2, roughness: 0.94 });
-const sockMat2  = new THREE.MeshStandardMaterial({ color: 0xd0c2ad, roughness: 0.94 });
-const shoeMat   = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.68, metalness: 0.2 });
-const shoeMat2  = new THREE.MeshStandardMaterial({ color: 0xdfe2e7, roughness: 0.58 });
+const darkMat   = new THREE.MeshStandardMaterial({ color: 0x333a48, roughness: 0.55, metalness: 0.4, envMapIntensity: 1.0 });
+const padMat    = new THREE.MeshStandardMaterial({ color: 0x2f3642, roughness: 0.86, metalness: 0.08 });
+const steelMat  = new THREE.MeshStandardMaterial({ color: 0xd7dbe1, roughness: 0.2, metalness: 0.95, envMapIntensity: 1.5 });
+const redMat    = new THREE.MeshStandardMaterial({ color: 0xb23a44, roughness: 0.38, metalness: 0.3, envMapIntensity: 1.1 });
+const ledMat    = new THREE.MeshStandardMaterial({ color: 0xf0f24a, emissive: 0xd8dd2a, emissiveIntensity: 2.2 });
+const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.95, metalness: 0.02 });
+const strapMat  = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.8 });
+const sockMat   = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: 0.95 });
+const sockMat2  = new THREE.MeshStandardMaterial({ color: 0xd9d1c2, roughness: 0.95 });
+const shoeMat   = new THREE.MeshStandardMaterial({ color: 0x3a404b, roughness: 0.62, metalness: 0.22 });
+const shoeMat2  = new THREE.MeshStandardMaterial({ color: 0xe8eaee, roughness: 0.55 });
 
-/* Fetisch-Materialien */
-const latexMat  = new THREE.MeshStandardMaterial({ color: 0x120e12, roughness: 0.26, metalness: 0.42, envMapIntensity: 1.35 });
-const latexRed  = new THREE.MeshStandardMaterial({ color: 0x8c1c2c, roughness: 0.24, metalness: 0.4, envMapIntensity: 1.4 });
-const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2b1b1c, roughness: 0.55, metalness: 0.25 });
-const buckleMat = new THREE.MeshStandardMaterial({ color: 0xd8b872, roughness: 0.3, metalness: 0.95, envMapIntensity: 1.5 });
+const latexMat  = new THREE.MeshStandardMaterial({ color: 0x14121a, roughness: 0.22, metalness: 0.45, envMapIntensity: 1.4 });
+const latexRed  = new THREE.MeshStandardMaterial({ color: 0x9c1f31, roughness: 0.2, metalness: 0.42, envMapIntensity: 1.45 });
+const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3a2426, roughness: 0.5, metalness: 0.25 });
+const buckleMat = new THREE.MeshStandardMaterial({ color: 0xd9bb74, roughness: 0.28, metalness: 0.95, envMapIntensity: 1.6 });
 
-/* ================================================================ floor */
+/* ================================================================ floor mit Ringen */
 const floorTex = (() => {
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  c.width = c.height = 1024;
   const g = c.getContext('2d');
-  g.fillStyle = '#1b1517'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 5200; i++) {
-    g.fillStyle = `rgba(255,220,210,${Math.random() * 0.05})`;
-    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  g.fillStyle = '#eceef0'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 6000; i++) {
+    g.fillStyle = `rgba(120,128,140,${Math.random() * 0.05})`;
+    g.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+  }
+  g.strokeStyle = 'rgba(150,158,170,.5)';
+  for (let r = 90; r < 480; r += 52) {
+    g.lineWidth = r % 104 === 90 ? 2 : 1;
+    g.beginPath(); g.arc(512, 512, r, 0, Math.PI * 2); g.stroke();
   }
   const tx = new THREE.CanvasTexture(c);
-  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-  tx.repeat.set(9, 9);
+  tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
   return tx;
 })();
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(34, 34),
-  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.93, metalness: 0.04 })
+  new THREE.PlaneGeometry(26, 26),
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.95, metalness: 0.02 })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
@@ -529,7 +707,7 @@ function buildStation() {
 const tentacles = [];
 const organGroup = new THREE.Group();
 station.add(organGroup);
-const organMat = new THREE.MeshStandardMaterial({ color: 0x7a4258, roughness: 0.32, metalness: 0.2, envMapIntensity: 0.9 });
+const organMat = new THREE.MeshStandardMaterial({ color: 0x8a5f6e, roughness: 0.3, metalness: 0.2, envMapIntensity: 0.9 });
 
 function buildOrgans() {
   for (let i = 0; i < 11; i++) {
@@ -697,21 +875,18 @@ function updateSockArms(dt) {
         arm.wait -= dt;
         if (arm.wait <= 0 && state.running) arm.state = 'reach';
         break;
-
       case 'reach':
         arm.target.lerp(target, 1 - Math.pow(0.0002, dt));
         solveArm(arm, arm.target);
         arm.jaw = lerp(arm.jaw, 0.15, dt * 5);
         if (arm.tip.distanceTo(target) < 0.05) { arm.state = 'grip'; arm.wait = 0.24; }
         break;
-
       case 'grip':
         solveArm(arm, target);
         arm.jaw = lerp(arm.jaw, 1, dt * 9);
         arm.wait -= dt;
         if (arm.wait <= 0) arm.state = 'pull';
         break;
-
       case 'pull': {
         if (!sr.shoeDone && state.shoesOn) {
           sr.shoe.position.addScaledVector(_fwd, -dt * 0.5 * state.speed);
@@ -720,7 +895,6 @@ function updateSockArms(dt) {
           if (sr.shoe.position.distanceTo(sr.anchor) > 0.3) {
             sr.shoeDone = true;
             state.shoeLeft = Math.max(0, state.shoeLeft - 1);
-            $('#shoeTxt').textContent = state.shoeLeft + '/2';
             if (state.shoeLeft === 0) toast(tr('shoesDone'));
             spawnSteam(sr.anchor.clone(), 16);
             fireReact('shoe');
@@ -735,7 +909,6 @@ function updateSockArms(dt) {
           if (sr.roll >= 1) {
             sr.done = true;
             state.sockLeft = Math.max(0, state.sockLeft - 1);
-            $('#sockTxt').textContent = state.sockLeft + '/2';
             if (state.sockLeft === 0) toast(tr('socksDone'));
             spawnSteam(sr.anchor.clone(), 26);
             fireReact('sock');
@@ -746,14 +919,12 @@ function updateSockArms(dt) {
         }
         break;
       }
-
       case 'retract':
         arm.jaw = lerp(arm.jaw, 0.85, dt * 8);
         arm.wait -= dt;
         solveArm(arm, home.clone().add(new THREE.Vector3(0, 0.16, 0.1)));
         if (arm.wait <= 0) { arm.state = 'release'; arm.wait = 0.3; }
         break;
-
       case 'release':
         arm.jaw = lerp(arm.jaw, 0, dt * 6);
         arm.wait -= dt;
@@ -778,26 +949,17 @@ steamGeo.setAttribute('aLife', new THREE.BufferAttribute(steamLife, 1));
 
 const steamMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  uniforms: { uSize: { value: 30 }, uTint: { value: new THREE.Color(0xffd0d8) } },
+  uniforms: { uSize: { value: 30 }, uTint: { value: new THREE.Color(0xffffff) } },
   vertexShader: `
-    attribute float aLife;
-    varying float vLife;
-    uniform float uSize;
-    void main() {
-      vLife = aLife;
-      vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = uSize * (0.35 + (1.0 - aLife) * 1.0) / max(0.001, -mv.z);
-      gl_Position = projectionMatrix * mv;
-    }`,
+    attribute float aLife; varying float vLife; uniform float uSize;
+    void main(){ vLife = aLife; vec4 mv = modelViewMatrix * vec4(position,1.0);
+      gl_PointSize = uSize * (0.35 + (1.0-aLife)) / max(0.001, -mv.z);
+      gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `
-    varying float vLife;
-    uniform vec3 uTint;
-    void main() {
-      vec2 d = gl_PointCoord - 0.5;
-      if (length(d) > 0.5) discard;
-      float a = smoothstep(0.5, 0.0, length(d)) * vLife * 0.42;
-      gl_FragColor = vec4(uTint, a);
-    }`
+    varying float vLife; uniform vec3 uTint;
+    void main(){ vec2 d = gl_PointCoord - 0.5; if (length(d) > 0.5) discard;
+      float a = smoothstep(0.5, 0.0, length(d)) * vLife * 0.3;
+      gl_FragColor = vec4(uTint, a); }`
 });
 const steam = new THREE.Points(steamGeo, steamMat);
 steam.frustumCulled = false;
@@ -806,6 +968,8 @@ for (let i = 0; i < STEAM_MAX; i++) steamVel.push(new THREE.Vector3());
 
 function spawnSteam(at, n = 12) {
   if (!state.mist) return;
+  const k2 = state.mist === 2 ? 1.8 : 1;
+  n = Math.round(n * k2);
   for (let i = 0; i < n; i++) {
     const k = steamHead = (steamHead + 1) % STEAM_MAX;
     steamPos[k * 3]     = at.x + rnd(-0.06, 0.06);
@@ -819,9 +983,9 @@ function spawnSteam(at, n = 12) {
 let ventTimer = 0;
 function updateSteam(dt) {
   ventTimer -= dt;
-  if (ventTimer <= 0 && state.running && S.vents.length) {
-    ventTimer = rnd(0.3, 0.85) / (1 + state.arousal * 1.8);
-    spawnSteam(S.vents[Math.floor(Math.random() * S.vents.length)], 3 + Math.round(state.arousal * 6));
+  if (ventTimer <= 0 && state.running && S.vents.length && state.mist) {
+    ventTimer = rnd(0.35, 0.9) / (1 + state.arousal * 1.6);
+    spawnSteam(S.vents[Math.floor(Math.random() * S.vents.length)], 2 + Math.round(state.arousal * 5));
   }
   for (let i = 0; i < STEAM_MAX; i++) {
     if (steamLife[i] <= 0) continue;
@@ -845,7 +1009,7 @@ const sparkVel = [];
 let sparkHead = 0;
 const sparkGeo = new THREE.BufferGeometry();
 sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
-const sparkMat = new THREE.PointsMaterial({ color: 0xffc0cf, size: 0.018, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+const sparkMat = new THREE.PointsMaterial({ color: 0xffe08a, size: 0.018, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
 const sparks = new THREE.Points(sparkGeo, sparkMat);
 sparks.frustumCulled = false;
 world.add(sparks);
@@ -967,41 +1131,85 @@ function applyPose() {
   }
 }
 
-/* ================================================================ figure */
-const loader = new GLTFLoader();
-let loadTotal = 0, loadDone = 0;
+/* ================================================================ Messen über Knochen */
 const figGroup = new THREE.Group();
 world.add(figGroup);
 const TARGET_H = 1.62;
+const FIG = { ok: false, cx: 0, cy: 0.85, cz: 0.1, h: 1.6, w: 0.5, d: 0.5 };
+
+function measureRig(rig) {
+  const bb = new THREE.Box3();
+  const v = new THREE.Vector3();
+  let n = 0;
+  rig.traverse(o => {
+    if (!o.isBone) return;
+    o.getWorldPosition(v);
+    bb.expandByPoint(v);
+    n++;
+  });
+  return (n >= 6 && !bb.isEmpty()) ? bb : null;
+}
+
+function computeFig() {
+  const bb = new THREE.Box3().setFromObject(figGroup);
+  if (bb.isEmpty()) { FIG.ok = false; return; }
+  const sz = bb.getSize(new THREE.Vector3());
+  const c = bb.getCenter(new THREE.Vector3());
+  FIG.h = Math.max(0.3, sz.y);
+  FIG.w = Math.max(0.2, sz.x);
+  FIG.d = Math.max(0.2, sz.z);
+  FIG.cx = c.x; FIG.cy = c.y; FIG.cz = c.z;
+  FIG.ok = true;
+}
+
+/* ================================================================ figure */
+const loader = new GLTFLoader();
+let loadTotal = 0, loadDone = 0;
 
 function updateLoadTxt() {
   $('#loadTxt').textContent = `${(loadDone / 1e6).toFixed(1)} / ${(loadTotal / 1e6).toFixed(1)} MB`;
 }
 
 function placeFigure(obj, rig) {
-  const bb = new THREE.Box3().setFromObject(obj);
-  const h = Math.max(0.2, bb.getSize(new THREE.Vector3()).y);
-  obj.scale.multiplyScalar(TARGET_H / h);
+  figGroup.add(obj);
+  obj.updateMatrixWorld(true);
+  state.rig = rig;
+
+  let bb = rig ? measureRig(rig) : null;
+  if (!bb) bb = new THREE.Box3().setFromObject(obj);
+
+  let h = bb.max.y - bb.min.y;
+  if (!(h > 0.001)) h = 1;
+
+  /* Knochen-Bbox ist kleiner als die Silhouette -> Faktor ausgleichen */
+  const inflate = rig ? 1.16 : 1.0;
+  const k = clamp(TARGET_H / (h * inflate), 1e-6, 1e6);
+  obj.scale.multiplyScalar(k);
   obj.updateMatrixWorld(true);
 
-  figGroup.add(obj);
-  state.rig = rig;
-  if (rig) { capturePose(rig); applyPose(); }
-  figGroup.updateMatrixWorld(true);
+  if (rig) {
+    capturePose(rig);
+    applyPose();
+    obj.updateMatrixWorld(true);
+  }
 
-  const bb2 = new THREE.Box3().setFromObject(obj);
+  let bb2 = rig ? measureRig(rig) : null;
+  if (!bb2) bb2 = new THREE.Box3().setFromObject(obj);
+
   obj.position.x -= (bb2.min.x + bb2.max.x) / 2;
   obj.position.z += S.footZ - bb2.max.z;
-  obj.position.y += S.footY - bb2.min.y;
+  obj.position.y += (S.footY - 0.02) - bb2.min.y;
   figGroup.updateMatrixWorld(true);
 
   buildGear(rig);
   updateSocks();
+  computeFig();
+  frameInstant('wide');
 }
 
 function buildProxy() {
   const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xd0a68c, roughness: 0.68 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xd6ab90, roughness: 0.68 });
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.4, 8, 18), skin);
   torso.position.y = 1.02; torso.castShadow = true; g.add(torso);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), skin);
@@ -1024,8 +1232,8 @@ const garments = [];
 
 function clothMaterial(mode, yMin, yMax) {
   const mat = new THREE.MeshStandardMaterial({
-    color: mode > 0 ? 0x14101a : 0x1b1620,
-    roughness: 0.3, metalness: 0.36, envMapIntensity: 1.2,
+    color: mode > 0 ? 0x191b22 : 0x1f222a,
+    roughness: 0.28, metalness: 0.4, envMapIntensity: 1.2,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const u = { value: 0 };
@@ -1060,7 +1268,6 @@ function cloneSkinned(o, mat) {
   c.scale.copy(o.scale).multiplyScalar(1.012);
   c.frustumCulled = false;
   c.castShadow = true;
-  c.receiveShadow = false;
   if (o.skeleton) c.bind(o.skeleton, o.bindMatrix);
   o.parent.add(c);
   return c;
@@ -1086,14 +1293,10 @@ function dressFigure(root) {
     const yMin = bb.min.y, yMax = bb.max.y;
     const h = Math.max(0.01, yMax - yMin);
     const waist = yMin + h * 0.52;
-
     const matT = clothMaterial(1, waist - 0.004, yMax + 0.01);
-    const meshT = cloneSkinned(o, matT);
-    garments.push({ mesh: meshT, mat: matT, part: 'top' });
-
+    garments.push({ mesh: cloneSkinned(o, matT), mat: matT, part: 'top' });
     const matB = clothMaterial(-1, yMin - 0.01, waist + 0.004);
-    const meshB = cloneSkinned(o, matB);
-    garments.push({ mesh: meshB, mat: matB, part: 'bottom' });
+    garments.push({ mesh: cloneSkinned(o, matB), mat: matB, part: 'bottom' });
   }
 }
 
@@ -1101,21 +1304,23 @@ function updateGarments(dt) {
   for (const g of garments) {
     const covered = g.part === 'top' ? state.topOn : state.bottomOn;
     const on = state.clothOn && covered;
-    const target = on ? 0 : 1;
     const u = g.mat.userData.uCut;
-    u.value = lerp(u.value, target, 1 - Math.pow(0.0015, dt));
-    g.mesh.visible = state.clothOn ? u.value < 0.995 : false;
+    u.value = lerp(u.value, on ? 0 : 1, 1 - Math.pow(0.0015, dt));
+    g.mesh.visible = state.clothOn && u.value < 0.995;
   }
 }
 
-/* ================================================================ Fetisch-Ausrüstung */
-let gearHip = null, gearChest = null, gearCollar = null;
+/* ================================================================ Ausrüstung */
+const gear = {
+  hip: null, chest: null, collar: null, gag: null, blind: null,
+  clamps: [], wrists: [], ankles: [], thighs: [],
+  spreader: null, leash: null, plug: null
+};
 
 function clearGear() {
-  for (const g of [gearHip, gearChest, gearCollar]) {
-    if (g && g.parent) g.parent.remove(g);
-  }
-  gearHip = gearChest = gearCollar = null;
+  const kill = o => { if (o && o.parent) o.parent.remove(o); };
+  ['hip','chest','collar','gag','blind','spreader','leash','plug'].forEach(k => { kill(gear[k]); gear[k] = null; });
+  ['clamps','wrists','ankles','thighs'].forEach(k => { gear[k].forEach(kill); gear[k].length = 0; });
 }
 
 function attachTo(bone, build) {
@@ -1127,78 +1332,213 @@ function attachTo(bone, build) {
   figGroup.updateMatrixWorld(true);
   bone.attach(g);
   build(g);
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
 
 function buildGear(rig) {
   clearGear();
   if (!rig) return;
-
   const hips = findBone(rig, 'hips', '');
   const chest = findBone(rig, 'chest', '') || findBone(rig, 'spine', '');
   const neck = findBone(rig, 'neck', '');
+  const head = findBone(rig, 'head', '');
 
-  gearHip = attachTo(hips, g => {
+  gear.hip = attachTo(hips, g => {
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.093, 0.011, 8, 26), latexRed);
-    band.rotation.x = Math.PI / 2;
-    g.add(band);
+    band.rotation.x = Math.PI / 2; g.add(band);
     for (const s of [-1, 1]) {
       const v = new THREE.Mesh(GEO.box, latexRed);
       v.scale.set(0.016, 0.115, 0.012);
       v.position.set(s * 0.026, -0.058, 0.052);
-      v.rotation.z = s * 0.14;
-      g.add(v);
+      v.rotation.z = s * 0.14; g.add(v);
     }
     const back = new THREE.Mesh(GEO.box, latexRed);
     back.scale.set(0.014, 0.1, 0.011);
-    back.position.set(0, -0.05, -0.06);
-    g.add(back);
+    back.position.set(0, -0.05, -0.06); g.add(back);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 14), buckleMat);
-    ring.position.set(0, 0.012, 0.062);
-    g.add(ring);
+    ring.position.set(0, 0.012, 0.062); g.add(ring);
   });
 
-  gearChest = attachTo(chest, g => {
+  gear.chest = attachTo(chest, g => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 8, 22), buckleMat);
-    ring.position.set(0, 0.02, 0.1);
-    g.add(ring);
+    ring.position.set(0, 0.02, 0.1); g.add(ring);
     for (const s of [-1, 1]) {
       const st = new THREE.Mesh(GEO.box, leatherMat);
       st.scale.set(0.024, 0.2, 0.01);
       st.position.set(s * 0.075, 0.1, 0.085);
-      st.rotation.z = s * 0.62;
-      g.add(st);
+      st.rotation.z = s * 0.62; g.add(st);
       const bk = new THREE.Mesh(GEO.box, buckleMat);
       bk.scale.set(0.026, 0.02, 0.012);
-      bk.position.set(s * 0.13, 0.02, 0.09);
-      g.add(bk);
+      bk.position.set(s * 0.13, 0.02, 0.09); g.add(bk);
     }
     const cross = new THREE.Mesh(GEO.box, leatherMat);
     cross.scale.set(0.2, 0.02, 0.01);
-    cross.position.set(0, -0.06, 0.09);
-    g.add(cross);
+    cross.position.set(0, -0.06, 0.09); g.add(cross);
+    for (const s of [-1, 1]) {
+      const bk2 = new THREE.Mesh(GEO.box, buckleMat);
+      bk2.scale.set(0.03, 0.03, 0.012);
+      bk2.position.set(s * 0.062, -0.06, 0.093); g.add(bk2);
+    }
   });
 
-  gearCollar = attachTo(neck, g => {
+  gear.collar = attachTo(neck, g => {
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 8, 20), leatherMat);
-    band.rotation.x = Math.PI / 2;
-    g.add(band);
+    band.rotation.x = Math.PI / 2; g.add(band);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 14), buckleMat);
-    ring.position.set(0, -0.03, 0.05);
-    g.add(ring);
+    ring.position.set(0, -0.03, 0.05); g.add(ring);
   });
+
+  if (head) {
+    gear.gag = attachTo(head, g => {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 12), latexRed);
+      ball.position.set(0, -0.045, 0.085); g.add(ball);
+      for (const s of [-1, 1]) {
+        const st = new THREE.Mesh(GEO.box, leatherMat);
+        st.scale.set(0.11, 0.012, 0.008);
+        st.position.set(s * 0.055, -0.02, 0.06);
+        st.rotation.z = s * 0.5; g.add(st);
+      }
+    });
+    gear.blind = attachTo(head, g => {
+      const bd = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.02), latexMat);
+      bd.position.set(0, 0.045, 0.085); g.add(bd);
+      const st = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.007, 6, 20), latexMat);
+      st.rotation.y = Math.PI / 2;
+      st.position.set(0, 0.045, 0.01); g.add(st);
+    });
+  }
+
+  if (chest) {
+    for (const s of [-1, 1]) {
+      const c = attachTo(chest, g => {
+        const jw = new THREE.Mesh(GEO.box, buckleMat);
+        jw.scale.set(0.022, 0.016, 0.014);
+        jw.position.set(0, 0, 0.105); g.add(jw);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 6), steelMat);
+        pin.position.set(0, -0.018, 0.105); g.add(pin);
+        const chain = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.002, 4, 10), buckleMat);
+        chain.position.set(0, -0.036, 0.105); g.add(chain);
+      });
+      if (c) { c.position.x += s * 0.062; gear.clamps.push(c); }
+    }
+  }
+
+  for (const side of ['L', 'R']) {
+    const hand = findBone(rig, 'hand', side);
+    const ank = findBone(rig, 'ankle', side);
+    const th = findBone(rig, 'thigh', side);
+
+    if (hand) {
+      const c = attachTo(hand, g => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 16), leatherMat);
+        g.add(band);
+        const bk = new THREE.Mesh(GEO.box, buckleMat);
+        bk.scale.set(0.016, 0.016, 0.01);
+        bk.position.set(0, 0, 0.038); g.add(bk);
+      });
+      if (c) gear.wrists.push(c);
+    }
+    if (ank) {
+      const c = attachTo(ank, g => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 6, 16), leatherMat);
+        band.rotation.x = Math.PI / 2; g.add(band);
+        const bk = new THREE.Mesh(GEO.box, buckleMat);
+        bk.scale.set(0.018, 0.014, 0.01);
+        bk.position.set(0, 0.04, 0.02); g.add(bk);
+      });
+      if (c) gear.ankles.push(c);
+    }
+    if (th) {
+      const c = attachTo(th, g => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.011, 6, 18), leatherMat);
+        band.rotation.x = Math.PI / 2; g.add(band);
+      });
+      if (c) gear.thighs.push(c);
+    }
+  }
+
+  /* Spreizstange */
+  gear.spreader = new THREE.Group();
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 10), steelMat);
+  bar.rotation.z = Math.PI / 2;
+  gear.spreader.add(bar);
+  for (const s of [-1, 1]) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), buckleMat);
+    cap.position.x = s * 0.5;
+    gear.spreader.add(cap);
+  }
+  world.add(gear.spreader);
+
+  /* Leine */
+  const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  gear.leash = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x3a2426 }));
+  world.add(gear.leash);
+
+  /* Plug-Halter */
+  gear.plug = new THREE.Group();
+  const pbase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.02, 14), darkMat);
+  gear.plug.add(pbase);
+  const pstem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 10), steelMat);
+  pstem.position.y = 0.09;
+  gear.plug.add(pstem);
+  const pplug = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 12), latexRed);
+  pplug.position.y = 0.19;
+  pplug.scale.set(1, 1.35, 1);
+  gear.plug.add(pplug);
+  gear.plug.position.set(0, 0.23, 0.34);
+  world.add(gear.plug);
 
   updateGearVisibility();
 }
 
 function updateGearVisibility() {
-  if (gearHip) gearHip.visible = state.gearOn;
-  if (gearChest) gearChest.visible = state.gearOn;
-  if (gearCollar) gearCollar.visible = state.gearOn;
+  if (gear.hip) gear.hip.visible = state.underOn;
+  if (gear.chest) gear.chest.visible = state.harness;
+  if (gear.collar) gear.collar.visible = state.harness;
+  if (gear.gag) gear.gag.visible = state.gag;
+  if (gear.blind) gear.blind.visible = state.blind;
+  gear.clamps.forEach(c => c.visible = state.clamp);
+  gear.wrists.forEach(c => c.visible = state.cuff);
+  gear.ankles.forEach(c => c.visible = state.cuff);
+  gear.thighs.forEach(c => c.visible = state.cuff);
+  if (gear.spreader) gear.spreader.visible = state.spread;
+  if (gear.leash) gear.leash.visible = state.leash;
+  if (gear.plug) gear.plug.visible = state.plug;
 }
 
-/* ================================================================ Orkstube laden */
+const _pA = new THREE.Vector3(), _pB = new THREE.Vector3();
+
+function updateGearDynamic() {
+  const rig = state.rig;
+  if (!rig) return;
+  if (state.spread && gear.spreader) {
+    const a = findBone(rig, 'ankle', 'L');
+    const b = findBone(rig, 'ankle', 'R');
+    if (a && b) {
+      a.getWorldPosition(_pA); b.getWorldPosition(_pB);
+      gear.spreader.position.copy(_pA).add(_pB).multiplyScalar(0.5);
+      const d = _pA.distanceTo(_pB);
+      gear.spreader.children[0].scale.set(1, d + 0.16, 1);
+      gear.spreader.children[1].position.x = (d + 0.16) / 2;
+      gear.spreader.children[2].position.x = -(d + 0.16) / 2;
+      gear.spreader.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), _pB.clone().sub(_pA).normalize());
+    }
+  }
+  if (state.leash && gear.leash) {
+    const nk = findBone(rig, 'neck', '');
+    if (nk) {
+      nk.getWorldPosition(_pA);
+      const arr = gear.leash.geometry.attributes.position;
+      arr.setXYZ(0, _pA.x, _pA.y - 0.05, _pA.z);
+      arr.setXYZ(1, 0, S.topY - 0.78, -0.32);
+      arr.needsUpdate = true;
+      gear.leash.geometry.computeBoundingSphere();
+    }
+  }
+}
+
+/* ================================================================ Orkstube */
 const ORC_FILE = 'Orkstube%20(Copy)%202.txt';
 
 async function loadOrc() {
@@ -1220,6 +1560,8 @@ async function loadFigure(name) {
   clearGear();
   state.rig = null;
   state.proxy = false;
+  state.persona = personaFor(name);
+  updatePersonaTxt();
 
   let gltf = null;
   if (name === '__orc__') {
@@ -1284,11 +1626,11 @@ const ptr = new THREE.Vector2();
 
 const toolMats = {
   finger: new THREE.MeshStandardMaterial({ color: 0xe8b9a0, roughness: 0.72 }),
-  feather: new THREE.MeshStandardMaterial({ color: 0xf3e6cf, roughness: 0.9, side: THREE.DoubleSide }),
+  feather: new THREE.MeshStandardMaterial({ color: 0xf7ecd8, roughness: 0.9, side: THREE.DoubleSide }),
   bristle: new THREE.MeshStandardMaterial({ color: 0x8a6b4a, roughness: 0.95 }),
-  ebristle: new THREE.MeshStandardMaterial({ color: 0xffb6c8, emissive: 0xd93a55, emissiveIntensity: 1.3 }),
-  oil: new THREE.MeshStandardMaterial({ color: 0xe4cf9a, roughness: 0.18, metalness: 0.1 }),
-  latex: new THREE.MeshStandardMaterial({ color: 0x1a1220, roughness: 0.22, metalness: 0.5 })
+  ebristle: new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xd9b52a, emissiveIntensity: 1.3 }),
+  oil: new THREE.MeshStandardMaterial({ color: 0xe8d7a4, roughness: 0.16, metalness: 0.1 }),
+  latex: new THREE.MeshStandardMaterial({ color: 0x1a1620, roughness: 0.2, metalness: 0.5 })
 };
 
 function buildTools() {
@@ -1370,13 +1712,11 @@ function buildTools() {
   const vibHead = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 12), ledMat.clone());
   vibHead.position.y = -0.07;
   vib.add(vibHead);
-  const cord = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 18, Math.PI * 1.1), rubberMat);
-  cord.position.set(0.03, 0.06, 0); cord.rotation.set(Math.PI / 2, 0, 0);
-  vib.add(cord);
   toolParts.vibro = { obj: vib, head: vibHead };
 
   const tongue = new THREE.Group();
-  const tg = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.06, 6, 12), new THREE.MeshStandardMaterial({ color: 0xd2637a, roughness: 0.4 }));
+  const tg = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.06, 6, 12),
+    new THREE.MeshStandardMaterial({ color: 0xd2637a, roughness: 0.4 }));
   tg.scale.set(1, 1, 0.55);
   tg.position.y = -0.04;
   tg.rotation.x = 0.4;
@@ -1389,7 +1729,7 @@ function buildTools() {
 
 function refreshTool() {
   for (const k in toolParts) toolParts[k].obj.visible = k === state.tool;
-  $$('#toolbar .tool').forEach(el => el.classList.toggle('on', el.dataset.tool === state.tool));
+  $$('#toolRow button').forEach(el => el.classList.toggle('on', el.dataset.tool === state.tool));
 }
 
 function updateTools() {
@@ -1405,21 +1745,22 @@ function updateTools() {
   if (o.head) o.head.material.emissiveIntensity = 1.5 + Math.sin(now() * 14) * 1.1;
 }
 
-/* ================================================================ reactions */
+/* ================================================================ Reaktionen */
 let reactT = 0, reactId = '';
 
 function fireReact(id) {
   reactId = id; reactT = 1;
   moan(id);
-  if (Math.random() < 0.25) state.laughs++;
+  if (Math.random() < 0.22) { state.laughs++; $('#laughN').textContent = state.laughs; }
   const z = ZONES[state.zone];
   if (z && z.mult > 1.7 && Math.random() < 0.6) spawnSteam(toolHit.clone(), 5);
 }
 
 function softLayer(dt) {
   const rig = state.rig;
-  if (!rig) return;
-  const breathe = 0.6 + state.arousal * 1.6;
+  if (!rig || state.frozen) return;
+  const p = state.persona;
+  const breathe = (0.6 + state.arousal * 1.6) * (1 + p.tick * 0.3);
   const idle = Math.sin(now() * (1.1 + state.arousal * 0.9)) * 0.012 * breathe
              + Math.sin(now() * 0.53) * 0.008;
   rotateWorld(findBone(rig, 'spine', ''), AX, idle * (1 + state.pleasure * 0.02));
@@ -1427,7 +1768,8 @@ function softLayer(dt) {
   if (reactT <= 0) return;
   reactT = Math.max(0, reactT - dt * 1.1);
   const e = Math.sin(reactT * Math.PI) * reactT;
-  const amp = e * (0.05 + state.pleasure * 0.0018 + state.arousal * 0.03);
+  const amp = e * (0.05 + state.pleasure * 0.0018 + state.arousal * 0.03)
+            * (0.6 + brain.mood * 0.8) * (1 + p.struggle * 0.35);
 
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? 1 : -1;
@@ -1451,13 +1793,89 @@ function softLayer(dt) {
   }
 }
 
-/* ================================================================ audio */
+/* ================================================================ Verhaltens-KI */
+const brain = {
+  t: 0, intent: 'endure', mood: 0.5, gain: 1, lineT: 0
+};
+
+const INTENT_GAIN = { resist: 0.6, taunt: 0.85, endure: 1.0, giggle: 1.15, beg: 1.25, break: 1.9 };
+const INTENT_REACT = {
+  resist: ['shiver', 'twist'], taunt: ['giggle'], endure: ['shiver'],
+  giggle: ['giggle', 'squirm'], beg: ['gasp', 'arch'], break: ['squeal', 'jolt', 'arch', 'kick']
+};
+
+function brainTick(dt) {
+  if (!state.running) return;
+  brain.t -= dt;
+  if (brain.t > 0) return;
+  brain.t = rnd(0.55, 1.15);
+
+  const p = state.persona;
+  const a = state.arousal;
+  const tired = 1 - state.stamina;
+
+  const sc = {
+    resist: p.struggle * (1 - a) * 1.3 + tired * 0.3,
+    taunt:  p.struggle * (1 - a) * 0.8 + 0.1,
+    endure: (1 - Math.abs(a - 0.5) * 2) * 0.7,
+    giggle: p.tick * 0.55 * (1 - a * 0.6),
+    beg:    a * (1 - p.struggle) * 1.4 + tired * 0.4,
+    break:  a * a * (1 / Math.max(0.5, p.tol)) * 1.7 + a * 0.4
+  };
+  if (state.blind) sc.break *= 1.15;
+  if (state.gag) sc.beg *= 0.7;
+
+  let best = 'endure', bv = -1;
+  for (const k in sc) {
+    const v = sc[k] * rnd(0.75, 1.25);
+    if (v > bv) { bv = v; best = k; }
+  }
+  brain.intent = best;
+  brain.gain = INTENT_GAIN[best] || 1;
+
+  const dir = best === 'break' || best === 'beg' ? 1 : best === 'resist' || best === 'taunt' ? -1 : 0;
+  brain.mood = clamp(brain.mood + dir * 0.22, 0, 1);
+
+  if (Math.random() < 0.55) {
+    const arr = LINES[best] && LINES[best][lang];
+    if (arr) say(pick(arr));
+  }
+  if (best === 'break' && Math.random() < 0.7) fireReact(pick(INTENT_REACT.break));
+  else if (Math.random() < 0.3) fireReact(pick(INTENT_REACT[best] || ['giggle']));
+}
+
+let sayT = 0;
+function say(text) {
+  const b = $('#bubble');
+  b.textContent = state.gag ? text.replace(/[aeiouäöü]/gi, 'm').slice(0, 40) : text;
+  b.classList.add('on');
+  sayT = 2.4;
+}
+
+const _bp = new THREE.Vector3();
+function updateBubble(dt) {
+  const b = $('#bubble');
+  if (sayT > 0) {
+    sayT -= dt;
+    if (sayT <= 0) b.classList.remove('on');
+  }
+  if (!state.rig) { b.classList.remove('on'); return; }
+  const hd = findBone(state.rig, 'head', '');
+  if (!hd) return;
+  hd.getWorldPosition(_bp);
+  _bp.y += 0.18;
+  _bp.project(camera);
+  b.style.left = ((_bp.x * 0.5 + 0.5) * innerWidth) + 'px';
+  b.style.top = ((-_bp.y * 0.5 + 0.5) * innerHeight) + 'px';
+}
+
+/* ================================================================ Audio */
 let ac = null, master = null;
 function audio() {
   if (ac) return ac;
   ac = new (window.AudioContext || window.webkitAudioContext)();
   master = ac.createGain();
-  master.gain.value = state.sound ? 0.16 : 0;
+  master.gain.value = state.sound ? 0.15 : 0;
   master.connect(ac.destination);
   return ac;
 }
@@ -1468,12 +1886,16 @@ function moan(style) {
   const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
   f.type = 'bandpass'; f.Q.value = 3.2;
   const shrill = style === 'squeal' || style === 'jolt';
-  o.type = style === 'gasp' || shrill ? 'sawtooth' : 'sine';
+  const growly = state.persona.voice === 'growly' || state.persona.voice === 'loud';
+  o.type = shrill || style === 'gasp' ? 'sawtooth' : growly ? 'square' : 'sine';
   const t0 = c.currentTime;
-  const base = (shrill ? 720 : style === 'gasp' ? 380 : style === 'giggle' ? 620 : 300) * (1 + state.arousal * 0.22);
+  let base = shrill ? 720 : style === 'gasp' ? 380 : style === 'giggle' ? 620 : 300;
+  base *= (1 + state.arousal * 0.22) * (growly ? 0.72 : state.persona.voice === 'husky' ? 0.86 : 1);
+  if (state.gag) base *= 0.9;
   o.frequency.setValueAtTime(base, t0);
   o.frequency.exponentialRampToValueAtTime(base * (style === 'giggle' || shrill ? 1.6 : 0.7), t0 + 0.42);
-  f.frequency.setValueAtTime(base * 2.2, t0);
+  f.frequency.setValueAtTime(base * (state.gag ? 1.5 : 2.2), t0);
+  f.Q.value = state.gag ? 5 : 3.2;
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.05);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + (shrill ? 0.32 : 0.5));
@@ -1499,7 +1921,7 @@ function laugh() {
   }
 }
 
-/* ================================================================ zones */
+/* ================================================================ Zonen */
 function zoneAtPoint(p) {
   const rig = state.rig;
   if (rig) {
@@ -1521,8 +1943,7 @@ function zoneAtPoint(p) {
       if (/knee/.test(n)) return 'knee';
       if (/thigh|upleg/.test(n)) {
         best.getWorldPosition(_v1);
-        const cx = _v1.x;
-        return Math.abs(p.x - cx) < 0.045 ? 'innerThigh' : 'thigh';
+        return Math.abs(p.x - _v1.x) < 0.045 ? 'innerThigh' : 'thigh';
       }
       if (/hips|pelvis/.test(n)) {
         best.getWorldPosition(_v1);
@@ -1556,23 +1977,20 @@ function setZone(z) {
   if (!ZONES[z] || z === state.zone) return;
   state.zone = z;
   $('#zoneTag').textContent = ZONES[z].label;
+  $('#zoneNow').textContent = ZONES[z].label;
 }
 
-/* ================================================================ strip */
+/* ================================================================ Ausziehen */
 function stripPart(part) {
   if (part === 'top') {
     if (!state.topOn) return;
-    state.topOn = false;
-    toast(tr('topOff'));
-    fireReact('gasp');
-    spawnSteam(toolHit.clone(), 18);
+    state.topOn = false; toast(tr('topOff'));
   } else {
     if (!state.bottomOn) return;
-    state.bottomOn = false;
-    toast(tr('bottomOff'));
-    fireReact('shiver');
-    spawnSteam(toolHit.clone(), 18);
+    state.bottomOn = false; toast(tr('bottomOff'));
   }
+  fireReact('gasp');
+  spawnSteam(toolHit.clone(), 18);
   if (!state.topOn && !state.bottomOn) toast(tr('allOff'));
   updateStripTag();
 }
@@ -1584,7 +2002,7 @@ function updateStripTag() {
   $('#stripTag').textContent = bits.length ? bits.join(' · ') : 'frei';
 }
 
-/* ================================================================ interaction */
+/* ================================================================ Interaktion */
 const _plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.15);
 const _hit = new THREE.Vector3();
 let held = false;
@@ -1609,22 +2027,31 @@ function onPointer(e) {
   const z = zoneAtPoint(hit);
   setZone(z);
 
+  const p = state.persona;
   const cfg = TOOL[state.tool] || TOOL.fingers;
   const boost = cfg.boost.includes(z) ? cfg.boostK : 1;
-  const mult = (ZONES[z] ? ZONES[z].mult : 1) * cfg.mult * boost;
-  const gain = 1.0 * mult * state.speed * (state.overstim > 0 ? 1.6 : 1) * (cfg.spike || 1);
+  let mult = (ZONES[z] ? ZONES[z].mult : 1) * cfg.mult * boost * p.tick;
+  if (state.blind) mult *= 1.15;
+  if (state.clamp && z === 'nipple') mult *= 1.4;
+  if (state.gag) mult *= 0.92;
+
+  const gain = mult * state.speed * (state.overstim > 0 ? 1.6 : 1) * (cfg.spike || 1) * brain.gain;
 
   state.pleasure = clamp(state.pleasure + gain, 0, 100);
-  state.stamina = clamp(state.stamina - 0.004 * mult, 0, 1);
+  state.stamina = clamp(state.stamina - 0.004 * mult / Math.max(0.5, p.tol), 0, 1);
+  state.pleCount++;
 
   const arousing = z === 'groin' || z === 'nipple' || z === 'innerThigh' || z === 'sole' || z === 'toe';
-  const aGain = arousing ? 0.0035 * mult : 0.0011 * mult;
-  if (state.refract <= 0) state.arousal = clamp(state.arousal + aGain * state.speed, 0, 1);
+  const aGain = (arousing ? 0.0035 : 0.0011) * mult * p.aro * brain.gain;
+  if (state.refract <= 0) {
+    state.arousal = clamp(state.arousal + aGain * state.speed, 0, 1);
+    state.urgeCount++;
+  }
 
   if (state.tool === 'ebrush' && Math.random() < 0.5) spawnSpark(hit, 3);
   if (state.tool === 'vibro' && Math.random() < 0.4) spawnSpark(hit, 2);
-  if (Math.random() < 0.12 * mult) fireReact(pick(ZONES[z] ? ZONES[z].react : ['giggle']));
-  if (Math.random() < 0.25) spawnSteam(hit, 2);
+  if (Math.random() < 0.1 * mult) fireReact(pick(ZONES[z] ? ZONES[z].react : ['giggle']));
+  if (Math.random() < 0.22) spawnSteam(hit, 2);
 }
 
 function onDown(e) {
@@ -1634,11 +2061,9 @@ function onDown(e) {
   const hit = pickHit(e);
   if (!hit) return;
   toolHit.copy(hit);
-
   if (state.tool === 'ziehen') {
     if (hit.y > WAIST_Y) stripPart('top');
     else stripPart('bottom');
-    fireReact('gasp');
   }
   onPointer(e);
 }
@@ -1647,26 +2072,57 @@ renderer.domElement.addEventListener('pointermove', e => { if (held || e.buttons
 renderer.domElement.addEventListener('pointerdown', onDown);
 addEventListener('pointerup', () => { held = false; });
 
-/* ================================================================ camera presets */
-const CAMS = {
-  front: { p: [0, 1.15, 2.6], t: [0, 0.9, 0.2] },
-  side:  { p: [2.4, 1.15, 1.1], t: [0, 0.85, 0.15] },
-  feet:  { p: [0.5, 0.7, 1.4], t: [0, 0.4, 0.55] },
-  groin: { p: [0.3, 0.85, 1.05], t: [0, 0.78, 0.35] },
-  free:  null
-};
-let camLerp = null;
-
-function setCam(name) {
-  const c = CAMS[name];
-  if (!c) { camLerp = null; return; }
-  camLerp = {
-    p0: camera.position.clone(), t0: controls.target.clone(),
-    p1: new THREE.Vector3(...c.p), t1: new THREE.Vector3(...c.t), k: 0
-  };
+/* ================================================================ Kamera aus Figur */
+function fitDist(h, fovDeg) {
+  return (h / 2) / Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
 }
 
-/* ================================================================ climax */
+function camPreset(kind) {
+  if (!FIG.ok) return null;
+  const d = fitDist(FIG.h, camera.fov);
+  const cx = FIG.cx, cy = FIG.cy, cz = FIG.cz;
+  switch (kind) {
+    case 'wide':   return { p: [cx + d * 0.5, cy + FIG.h * 0.16, cz + d * 1.15], t: [cx, cy, cz] };
+    case 'front':  return { p: [cx, cy + FIG.h * 0.05, cz + d * 0.92], t: [cx, cy, cz] };
+    case 'side':   return { p: [cx + d * 0.92, cy + FIG.h * 0.05, cz], t: [cx, cy, cz] };
+    case 'rear':   return { p: [cx, cy + FIG.h * 0.05, cz - d * 0.92], t: [cx, cy, cz] };
+    case 'face':   return { p: [cx, cy + FIG.h * 0.31, cz + d * 0.34], t: [cx, cy + FIG.h * 0.35, cz] };
+    case 'belly':  return { p: [cx, cy - FIG.h * 0.07, cz + d * 0.44], t: [cx, cy - FIG.h * 0.09, cz] };
+    case 'crotch': return { p: [cx + 0.12, cy - FIG.h * 0.21, cz + d * 0.36], t: [cx, cy - FIG.h * 0.23, cz] };
+    case 'feet':   return { p: [cx + 0.18, cy - FIG.h * 0.35, cz + d * 0.33], t: [cx, cy - FIG.h * 0.39, cz] };
+    case 'shoes':  return { p: [cx + 0.22, cy - FIG.h * 0.38, cz + d * 0.26], t: [cx, cy - FIG.h * 0.42, cz] };
+    case 'toes':   return { p: [cx + 0.10, cy - FIG.h * 0.41, cz + d * 0.19], t: [cx, cy - FIG.h * 0.44, cz] };
+    case 'top':    return { p: [cx, cy + d * 0.8, cz + 0.22], t: [cx, cy, cz] };
+  }
+  return null;
+}
+
+let camLerp = null;
+let camName = 'wide';
+
+function frameInstant(kind) {
+  const c = camPreset(kind);
+  if (!c) return;
+  camera.position.set(c.p[0], c.p[1], c.p[2]);
+  controls.target.set(c.t[0], c.t[1], c.t[2]);
+  controls.update();
+  $$('#camRow button').forEach(b => b.classList.toggle('on', b.dataset.cam === kind));
+}
+
+function setCam(kind) {
+  camName = kind;
+  if (kind === 'free') { camLerp = null; $$('#camRow button').forEach(b => b.classList.toggle('on', b.dataset.cam === kind)); return; }
+  const c = camPreset(kind);
+  if (!c) return;
+  camLerp = {
+    p0: camera.position.clone(), t0: controls.target.clone(),
+    p1: new THREE.Vector3(c.p[0], c.p[1], c.p[2]),
+    t1: new THREE.Vector3(c.t[0], c.t[1], c.t[2]), k: 0
+  };
+  $$('#camRow button').forEach(b => b.classList.toggle('on', b.dataset.cam === kind));
+}
+
+/* ================================================================ Höhepunkt */
 function climax() {
   state.arousal = 0;
   state.refract = 5.5;
@@ -1677,16 +2133,10 @@ function climax() {
   laugh();
   spawnSteam(toolHit.clone(), 70);
   spawnSpark(toolHit.clone(), 24);
-  camLerp = {
-    p0: camera.position.clone(), t0: controls.target.clone(),
-    p1: camera.position.clone().add(new THREE.Vector3(rnd(-0.1, 0.1), 0.04, 0.1)),
-    t1: controls.target.clone(), k: 0
-  };
 }
 
-/* ================================================================ loop */
+/* ================================================================ Loop */
 const clock = new THREE.Clock();
-let shakeT = 0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1694,13 +2144,13 @@ function animate() {
   const tt = now();
 
   if (camLerp) {
-    camLerp.k = Math.min(1, camLerp.k + dt * 2.6);
+    camLerp.k = Math.min(1, camLerp.k + dt * 2.4);
     const e = 1 - Math.pow(1 - camLerp.k, 3);
     camera.position.lerpVectors(camLerp.p0, camLerp.p1, e);
     controls.target.lerpVectors(camLerp.t0, camLerp.t1, e);
     if (camLerp.k >= 1) camLerp = null;
   }
-  controls.update();
+  if (state.orbit) controls.update();
 
   if (state.running) {
     if (state.refract > 0) state.refract = Math.max(0, state.refract - dt);
@@ -1719,16 +2169,19 @@ function animate() {
       }
     }
     if (state.stamina <= 0.02) state.overstim = Math.max(state.overstim, 1.6);
-    state.stamina = clamp(state.stamina + dt * 0.06, 0, 1);
+    state.stamina = clamp(state.stamina + dt * 0.05 * state.persona.tol, 0, 1);
 
     if (state.refract <= 0 && state.arousal >= 1) climax();
-    if (state.arousal > 0.15 && state.refract <= 0) {
-      state.arousal = Math.max(0, state.arousal - dt * 0.012);
-    }
+    if (state.arousal > 0.15 && state.refract <= 0) state.arousal = Math.max(0, state.arousal - dt * 0.012);
+
+    brainTick(dt);
 
     $('#pleBar').style.width = state.pleasure + '%';
-    $('#aroBar').style.width = (state.arousal * 100) + '%';
-    $('#staBar').style.width = (state.stamina * 100) + '%';
+    $('#urgeBar').style.width = (state.arousal * 100) + '%';
+    $('#plePct').textContent = Math.round(state.pleasure) + '%';
+    $('#urgePct').textContent = Math.round(state.arousal * 100) + '%';
+    $('#pleVal').textContent = (state.pleasure * 3.1).toFixed(1) + ' · ' + state.pleCount + '×';
+    $('#urgeVal').textContent = (state.arousal * 1640).toFixed(1) + ' · ' + state.urgeCount + '×';
     $('#stamTxt').textContent = Math.round(state.stamina * 100);
 
     for (const tn of tentacles) {
@@ -1744,10 +2197,9 @@ function animate() {
 
     if (state.auto) {
       const a = tt * 0.7;
-      toolHit.set(Math.sin(a) * 0.18, 0.5 + Math.sin(a * 1.7) * 0.32, 0.34 + Math.cos(a) * 0.1);
-      state.pleasure = clamp(state.pleasure + dt * 14, 0, 100);
-      state.arousal = clamp(state.arousal + dt * 0.02, 0, 1);
-      if (Math.random() < 0.05) fireReact(pick(['giggle', 'gasp', 'shiver', 'squirm']));
+      toolHit.set(FIG.cx + Math.sin(a) * 0.16, FIG.cy - FIG.h * 0.15 + Math.sin(a * 1.7) * FIG.h * 0.2, FIG.cz + 0.3);
+      state.pleasure = clamp(state.pleasure + dt * 13, 0, 100);
+      state.arousal = clamp(state.arousal + dt * 0.018, 0, 1);
       if (Math.random() < 0.006) stripPart(Math.random() < 0.5 ? 'top' : 'bottom');
     }
   }
@@ -1757,11 +2209,11 @@ function animate() {
   updateSockArms(dt);
   updateGarments(dt);
   updateGearVisibility();
+  updateGearDynamic();
   updateSteam(dt);
   updateSparks(dt);
   updateTools();
-
-  if (shakeT > 0) shakeT = Math.max(0, shakeT - dt * 3);
+  updateBubble(dt);
 
   if ($('#dbg').classList.contains('on')) {
     const b = new THREE.Box3().setFromObject(figGroup);
@@ -1770,50 +2222,66 @@ function animate() {
       `fig=${state.figName}\nproxy=${state.proxy}\nrig=${!!state.rig}\n` +
       `bones=${state.rig ? state.rig.bones.length : 0}\n` +
       `size=${sz.x.toFixed(2)} x ${sz.y.toFixed(2)} x ${sz.z.toFixed(2)}\n` +
-      `zone=${state.zone}  tool=${state.tool}\n` +
+      `fig=${FIG.h.toFixed(2)} c=${FIG.cx.toFixed(2)},${FIG.cy.toFixed(2)},${FIG.cz.toFixed(2)}\n` +
+      `zone=${state.zone} tool=${state.tool}\n` +
+      `intent=${brain.intent} gain=${brain.gain.toFixed(2)} mood=${brain.mood.toFixed(2)}\n` +
       `ple=${state.pleasure.toFixed(0)} aro=${state.arousal.toFixed(2)} sta=${state.stamina.toFixed(2)}\n` +
-      `cloth=${garments.length} top=${state.topOn} bot=${state.bottomOn}\n` +
-      `socks=${state.sockLeft} shoes=${state.shoeLeft} laughs=${state.laughs}`;
+      `cloth=${garments.length} top=${state.topOn} bot=${state.bottomOn}`;
   }
 
   renderer.render(scene, camera);
 }
 
-/* ================================================================ UI */
-function start() {
-  if (state.running) return;
-  state.running = true;
-  $('#startWin').style.display = 'none';
-  toast(tr('started'));
-  audio();
+/* ================================================================ UI-Aufbau */
+function buildToolRow() {
+  const row = $('#toolRow');
+  row.innerHTML = '';
+  for (const k of TOOLS) {
+    const b = document.createElement('button');
+    b.dataset.tool = k;
+    b.textContent = tr('t' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (k === 'vibro' || k === 'zunge') b.classList.add('nsfw');
+    if (k === state.tool) b.classList.add('on');
+    b.onclick = () => { state.tool = k; refreshTool(); };
+    row.appendChild(b);
+  }
 }
-function stop() {
-  state.running = false;
-  toast(tr('stopped'));
+
+const CAMS = ['wide','front','side','rear','face','belly','crotch','feet','shoes','toes','top'];
+function buildCamRow() {
+  const row = $('#camRow');
+  row.innerHTML = '';
+  CAMS.forEach((k, i) => {
+    if (i === 4) { const d = document.createElement('span'); d.className = 'div'; row.appendChild(d); }
+    const b = document.createElement('button');
+    b.dataset.cam = k;
+    b.textContent = tr('cam' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (k === camName) b.classList.add('on');
+    b.onclick = () => setCam(k);
+    row.appendChild(b);
+  });
+  const d2 = document.createElement('span'); d2.className = 'div'; row.appendChild(d2);
+  const fb = document.createElement('button');
+  fb.dataset.cam = 'free';
+  fb.textContent = 'Frei';
+  fb.onclick = () => setCam('free');
+  row.appendChild(fb);
 }
 
 function buildFigList() {
   const lists = [$('#figList'), $('#figList2')];
   for (const l of lists) {
     l.innerHTML = '';
-    let lastGroup = '';
     for (const f of FIGURES) {
-      if (f.g !== lastGroup) {
-        lastGroup = f.g;
-        const h = document.createElement('div');
-        h.className = 'grp';
-        h.textContent = f.g;
-        h.style.gridColumn = '1 / -1';
-        l.appendChild(h);
-      }
       const b = document.createElement('button');
       b.textContent = f.n;
-      if (f.f === state.figName) b.classList.add('sel');
+      b.title = f.g;
+      if (f.f === state.figName) b.classList.add('on');
       b.onclick = () => {
         state.figName = f.f;
         localStorage.setItem('catcher_fig', f.f);
-        $$('.figs button').forEach(x => x.classList.remove('sel'));
-        b.classList.add('sel');
+        $$('.figs button').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
         loadFigure(f.f);
       };
       l.appendChild(b);
@@ -1821,34 +2289,139 @@ function buildFigList() {
   }
 }
 
-$('#btnStart').onclick = start;
-$('#btnStop').onclick = stop;
-$('#btnLang').onclick = () => { lang = lang === 'de' ? 'en' : 'de'; localStorage.setItem('catcher_lang', lang); applyLang(); updateStripTag(); };
-$('#btnDbg').onclick = () => $('#dbg').classList.toggle('on');
-$('#btnSettings').onclick = () => { $('#settingsWin').style.display = 'grid'; };
-$('#btnClose').onclick = () => { $('#settingsWin').style.display = 'none'; };
-$('#btnMist').onclick = e => { state.mist = !state.mist; e.currentTarget.classList.toggle('on', state.mist); };
-$('#btnSocks').onclick = e => { state.socksOn = !state.socksOn; e.currentTarget.classList.toggle('on', state.socksOn); };
-$('#btnShoes').onclick = e => { state.shoesOn = !state.shoesOn; e.currentTarget.classList.toggle('on', state.shoesOn); };
-$('#btnCloth').onclick = e => { state.clothOn = !state.clothOn; e.currentTarget.classList.toggle('on', state.clothOn); };
-$('#btnUnder').onclick = e => { state.underOn = !state.underOn; e.currentTarget.classList.toggle('on', state.underOn); };
-$('#btnGear').onclick = e => { state.gearOn = !state.gearOn; e.currentTarget.classList.toggle('on', state.gearOn); updateGearVisibility(); };
-$('#btnAuto').onclick = e => { state.auto = !state.auto; e.currentTarget.classList.toggle('on', state.auto); };
+function updatePersonaTxt() {
+  const p = state.persona;
+  $('#personaTxt').textContent = `${p.tag} · Kitzel ${p.tick.toFixed(2)} · Toleranz ${p.tol.toFixed(2)} · Erregung ${p.aro.toFixed(2)}`;
+}
+
+function updateFootHint() {
+  $('#footHint').textContent = tr(state.shoesOn ? 'shoesOnHint' : state.socksOn ? 'socksOnHint' : 'bareHint');
+}
+
+function updateDevBtn() {
+  const b = $('#btnDevices');
+  b.textContent = tr(state.running ? 'stopDev' : 'startDev');
+  b.classList.toggle('stop', state.running);
+}
+
+function setFoot(mode) {
+  state.shoesOn = mode === 'shoe';
+  state.socksOn = mode !== 'off';
+  if (mode !== 'off') {
+    sockRigs.forEach(s => { s.done = false; s.roll = 0; s.shoeDone = false; });
+    state.sockLeft = 2; state.shoeLeft = 2;
+  }
+  $$('#segFoot button').forEach(b => b.classList.toggle('on', b.dataset.fw === mode));
+  updateFootHint();
+}
+
+function bindSw(sel, key, after) {
+  const el = $(sel);
+  el.classList.toggle('on', !!state[key]);
+  el.onclick = () => {
+    state[key] = !state[key];
+    el.classList.toggle('on', state[key]);
+    if (after) after();
+  };
+}
+
+/* ================================================================ Events */
+$('#btnStart').onclick = () => {
+  $('#startWin').style.display = 'none';
+  state.running = true;
+  updateDevBtn();
+  toast(tr('started'));
+  audio();
+};
+$('#btnDevices').onclick = () => {
+  state.running = !state.running;
+  updateDevBtn();
+  toast(tr(state.running ? 'started' : 'stopped'));
+  if (state.running) audio();
+};
+$('#btnLang').onclick = () => {
+  lang = lang === 'de' ? 'en' : 'de';
+  localStorage.setItem('catcher_lang', lang);
+  applyLang();
+  updateStripTag();
+  updatePersonaTxt();
+};
 $('#btnSound').onclick = e => {
   state.sound = !state.sound;
   e.currentTarget.classList.toggle('on', state.sound);
-  if (master) master.gain.value = state.sound ? 0.16 : 0;
+  if (master) master.gain.value = state.sound ? 0.15 : 0;
 };
-$('#btnSpeed').onclick = () => { state.speed = state.speed >= 2 ? 0.6 : state.speed + 0.7; toast('x' + state.speed.toFixed(1)); };
-$('#btnStripAll').onclick = () => { state.clothOn = true; stripPart('top'); stripPart('bottom'); };
-$('#btnDress').onclick = () => { state.topOn = true; state.bottomOn = true; updateStripTag(); };
-$$('#toolbar .tool').forEach(el => el.onclick = () => { state.tool = el.dataset.tool; refreshTool(); });
-$$('#camBar button').forEach(el => el.onclick = () => setCam(el.dataset.cam));
+$('#btnOrbit').onclick = e => { state.orbit = !state.orbit; e.currentTarget.classList.toggle('on', state.orbit); };
+$('#btnFreeze').onclick = e => {
+  state.frozen = !state.frozen;
+  e.currentTarget.classList.toggle('on', state.frozen);
+  toast(tr(state.frozen ? 'frozen' : 'thawed'));
+};
+$('#btnHide').onclick = e => {
+  document.body.classList.toggle('hideui');
+  e.currentTarget.classList.toggle('on', document.body.classList.contains('hideui'));
+};
+$('#btnDbg').onclick = () => $('#dbg').classList.toggle('on');
+$('#btnAuto').onclick = e => { state.auto = !state.auto; e.currentTarget.classList.toggle('on', state.auto); };
+$('#btnStripAll').onclick = () => { state.clothOn = true; $('#swCloth').classList.add('on'); stripPart('top'); stripPart('bottom'); };
+$('#btnClean').onclick = () => {
+  state.pleasure = 0; state.arousal = 0; state.overstim = 0;
+  state.pleCount = 0; state.urgeCount = 0;
+  toast('—');
+};
+$('#btnReset').onclick = () => {
+  state.pleasure = 0; state.arousal = 0; state.overstim = 0; state.stamina = 1;
+  state.pleCount = 0; state.urgeCount = 0; state.laughs = 0;
+  $('#laughN').textContent = '0';
+  state.topOn = true; state.bottomOn = true;
+  setFoot('sock');
+  updateStripTag();
+  frameInstant(camName === 'free' ? 'wide' : camName);
+};
+
+$$('#segFoot button').forEach(b => b.onclick = () => setFoot(b.dataset.fw));
+$$('#segMist button').forEach(b => b.onclick = () => {
+  state.mist = +b.dataset.mist;
+  $$('#segMist button').forEach(x => x.classList.toggle('on', x === b));
+});
+
+bindSw('#swSocks', 'socksOn', updateFootHint);
+bindSw('#swShoes', 'shoesOn', updateFootHint);
+bindSw('#swCloth', 'clothOn');
+bindSw('#swUnder', 'underOn', updateGearVisibility);
+bindSw('#swBlind', 'blind', updateGearVisibility);
+bindSw('#swGag', 'gag', updateGearVisibility);
+bindSw('#swClamp', 'clamp', updateGearVisibility);
+bindSw('#swCuff', 'cuff', updateGearVisibility);
+bindSw('#swSpread', 'spread', updateGearVisibility);
+bindSw('#swLeash', 'leash', updateGearVisibility);
+bindSw('#swHarness', 'harness', updateGearVisibility);
+bindSw('#swPlug', 'plug', updateGearVisibility);
+bindSw('#swBelly', 'belly', () => {
+  if (state.belly) { state.clothOn = true; state.topOn = false; $('#swCloth').classList.add('on'); }
+  updateStripTag();
+});
+bindSw('#swCrotch', 'crotch', () => {
+  if (state.crotch) { state.clothOn = true; state.bottomOn = false; $('#swCloth').classList.add('on'); }
+  updateStripTag();
+});
+
+$('#rngSpeed').oninput = e => {
+  state.speed = +e.target.value;
+  $('#speedTxt').textContent = 'x' + state.speed.toFixed(1);
+};
+
+$$('.sec').forEach(s => s.onclick = () => {
+  const body = $('#' + s.dataset.for);
+  body.classList.toggle('off');
+  s.classList.toggle('closed');
+});
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (camName !== 'free') frameInstant(camName);
 });
 
 /* ================================================================ init */
@@ -1862,8 +2435,9 @@ async function init() {
 
     applyLang();
     buildFigList();
-    $('#zoneTag').textContent = ZONES.torso.label;
+    updatePersonaTxt();
     updateStripTag();
+    updateDevBtn();
 
     await loadFigure(state.figName);
 
