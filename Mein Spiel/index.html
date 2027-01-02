@@ -20,9 +20,9 @@
     background:rgba(20,21,23,.96); padding:32px; font-family:ui-monospace, monospace;
     font-size:13px; color:#ffb4b4; white-space:pre-wrap; line-height:1.5; }
   #bootErr.on { display:grid; }
-  #bootErr.soft { pointer-events:none; background:rgba(20,21,23,.55); align-items:end;
-    padding-bottom:80px; font-size:11px; }
-  #bootErr.soft .bx { max-width:640px; }
+  #bootErr.soft { pointer-events:none; background:transparent; align-items:end;
+    padding-bottom:76px; font-size:10.5px; }
+  #bootErr.soft .bx { max-width:720px; background:#1a1c20cc; padding:6px 10px; border-radius:6px; }
 
   .panel { position:fixed; background:var(--card); border:1px solid #26282c; border-radius:10px;
     color:var(--txt); box-shadow:0 6px 22px #0003; z-index:20; }
@@ -1812,7 +1812,6 @@ function updateGearDynamic() {
 const loader = new GLTFLoader();
 const plainLoader = new GLTFLoader();
 
-/* Decoder optional – Fehler dürfen den Ladevorgang nicht abbrechen */
 (async () => {
   try {
     const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
@@ -1835,6 +1834,25 @@ const plainLoader = new GLTFLoader();
 
 const ORC_FILE = 'Orkstube%20(Copy)%202.txt';
 
+let loadTotal = 0, loadDone = 0;
+
+function updateLoadTxt() {
+  const el = $('#loadTxt');
+  if (!el) return;
+  el.textContent = `${(loadDone / 1e6).toFixed(1)} / ${(loadTotal / 1e6).toFixed(1)} MB`;
+}
+
+/* Fortschritt darf nie den Ladevorgang abbrechen */
+function onProg(e) {
+  try {
+    if (e && typeof e.loaded === 'number' && e.total) {
+      loadTotal = Math.max(loadTotal, e.loaded + e.total);
+      loadDone = e.loaded;
+      updateLoadTxt();
+    }
+  } catch (err) {}
+}
+
 async function loadOrc() {
   const r = await fetch(ORC_FILE);
   if (!r.ok) throw new Error('404');
@@ -1847,15 +1865,6 @@ async function loadOrc() {
   return await new Promise((res, rej) => loader.parse(buf.buffer, '', res, rej));
 }
 
-function onProg(e) {
-  if (e && e.total) {
-    loadTotal = Math.max(loadTotal, e.loaded + e.total);
-    loadDone = e.loaded;
-    updateLoadTxt();
-  }
-}
-
-/* loadAsync: Ablehnungen landen zuverlässig im catch statt unhandled */
 async function tryLoad(l, name, ms) {
   const work = (async () => {
     try { return await l.loadAsync(name, onProg); }
